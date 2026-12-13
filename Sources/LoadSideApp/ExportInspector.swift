@@ -40,7 +40,7 @@ struct ExportInspector: View {
                         }
                         if !model.isRunning {
                             output
-                            plan
+                            ExportPlanSummary(model: model)
                             notes
                         }
                     }
@@ -68,58 +68,6 @@ struct ExportInspector: View {
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
-    }
-
-    private var plan: some View {
-        VStack(spacing: 0) {
-            Rule()
-            summaryRow("Display name", value: displayName)
-            summaryRow("Bundle ID", value: bundleID)
-            summaryRow("Extensions", value: extensions)
-            if signing {
-                summaryRow("Entitlements", value: model.policy == .strict ? "Strict" : "Compatible")
-            }
-            summaryRow("Libraries", value: model.injections.isEmpty ? "None" : "\(model.injections.count) added")
-        }
-    }
-
-    private var displayName: String {
-        let value = model.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? model.ipaInspection?.displayName ?? "Original" : value
-    }
-
-    private var bundleID: String {
-        if signing {
-            if let suggestion = model.identifierSuggestion { return suggestion.effectiveIdentifier }
-            let override = model.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !override.isEmpty { return override }
-            if model.identifierPolicy == .automatic { return "Automatic" }
-        }
-        return model.ipaInspection?.bundleIdentifier ?? "Keep original"
-    }
-
-    private var extensions: String {
-        if model.removeExtensions { return "Remove all" }
-        if model.ipaInspection?.extensionCount == 0 { return "None found" }
-        if !signing { return "Keep all" }
-        return model.extensionProfilePolicy == .reuseMain ? "Reuse main" : "Matching profiles"
-    }
-
-    private func summaryRow(_ title: String, value: String) -> some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(title).foregroundStyle(Palette.muted).fixedSize()
-                Spacer(minLength: 0)
-                Text(value).fontWeight(.medium).lineLimit(3).truncationMode(.middle).multilineTextAlignment(.trailing).help(value)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.system(size: 13)).padding(.vertical, 11)
-            .accessibilityRepresentation {
-                Text(title).accessibilityLabel(title).accessibilityValue(value)
-            }
-            Rule()
-        }
     }
 
     @ViewBuilder private var notes: some View {
@@ -223,6 +171,66 @@ struct ExportInspector: View {
             }
         }
         .padding(.horizontal, 26).padding(.bottom, 25)
+    }
+}
+
+struct ExportPlanSummary: View {
+    @ObservedObject var model: WorkspaceModel
+    private var signing: Bool { model.jobMode == .sign }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rule()
+            summaryRow("Display name", value: displayName)
+            summaryRow("Bundle ID", value: bundleID)
+            summaryRow("Extensions", value: extensions)
+            if signing {
+                summaryRow("Entitlements", value: model.policy == .strict ? "Strict" : "Compatible")
+            }
+            summaryRow("Libraries", value: model.injections.isEmpty ? "None" : "\(model.injections.count) added")
+        }
+    }
+
+    private var displayName: String {
+        let value = model.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? model.ipaInspection?.displayName ?? "Original" : value
+    }
+
+    private var bundleID: String {
+        if signing {
+            if let suggestion = model.identifierSuggestion { return suggestion.effectiveIdentifier }
+            let override = model.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !override.isEmpty { return override }
+            if model.identifierPolicy == .automatic { return "Automatic" }
+        }
+        return model.ipaInspection?.bundleIdentifier ?? "Keep original"
+    }
+
+    private var extensions: String {
+        if model.removeExtensions { return "Remove all" }
+        if model.ipaInspection?.extensionCount == 0 { return "None found" }
+        if !signing { return "Keep all" }
+        return model.extensionProfilePolicy == .reuseMain ? "Reuse main" : "Matching profiles"
+    }
+
+    private func summaryRow(_ title: String, value: String) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(title).foregroundStyle(Palette.muted).fixedSize()
+                Spacer(minLength: 0)
+                Text(value).fontWeight(.medium).lineLimit(3).truncationMode(.middle).multilineTextAlignment(.trailing).help(value)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: 13)).padding(.vertical, 11)
+            .accessibilityRepresentation {
+                // AppKit can coalesce neighboring static values and omit their
+                // separate labels. Keep each field name in the spoken text.
+                Text(verbatim: "\(title), \(value)")
+            }
+            Rule()
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

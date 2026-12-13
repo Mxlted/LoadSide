@@ -65,7 +65,7 @@ The generated PKCS#12 fixture verifies certificate pairing, private-key signing 
 
 Compile executable fixtures that must run after re-signing from owned source for ARM64 and macOS 14. System executables can use OS-specific CPU subtypes or platform-signing behavior and are unsuitable for that execution check.
 
-Run `swift test --filter LoadSideAppTests` for desktop regressions. Interaction tests host the real SwiftUI views in a native macOS window and press the top navigation and editor buttons using public AppKit accessibility actions. They require a WindowServer session and run without cross-process Accessibility permission. The in-process bridge omits some virtual controls inside scroll views, so tests also host the same signing options, Library empty action and Activity details directly. Use stable accessibility identifiers and bounded waits for rendered state.
+Run `swift test --filter LoadSideAppTests` for desktop regressions. Interaction tests host the real SwiftUI views in a native macOS window and press the top navigation and editor buttons using public AppKit accessibility actions. They require a WindowServer session and run without cross-process Accessibility permission. The in-process bridge omits some virtual controls inside scroll views, so tests also host the same export plan summary, signing options, Library empty action and Activity details directly. Use stable accessibility identifiers and bounded waits for rendered state.
 
 Models use private temporary stores and in-memory passwords. Await initialization and profile inspections before cleanup. Controlled profile inspections exercise retries, removal and reselection without real credentials. Release suspended fixture work during teardown even after a failure.
 

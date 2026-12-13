@@ -7,6 +7,29 @@ import XCTest
 
 final class WorkspaceAccessibilityTests: XCTestCase {
     @MainActor
+    func testExportPlanKeepsSpokenFieldNamesWithTheirValues() async throws {
+        let fixture = try await WorkspaceUIFixture()
+        defer { fixture.close() }
+        // Test the production summary directly. The outer scroll area only
+        // exposes the raw selectable values to in-process AppKit clients.
+        let host = AccessibilityHost(ExportPlanSummary(model: fixture.model).padding(24))
+        defer { host.close() }
+
+        try await host.wait("Review the signing plan with field names") {
+            host.contains(text: "Display name, Original") && host.contains(text: "Bundle ID, Keep original")
+                && host.contains(text: "Extensions, Reuse main") && host.contains(text: "Entitlements, Strict")
+                && host.contains(text: "Libraries, None")
+        }
+        fixture.model.displayName = "Fixture name"
+        fixture.model.removeExtensions = true
+        fixture.model.jobMode = .injectOnly
+        try await host.wait("Review edited unsigned values and omit the signing policy") {
+            host.contains(text: "Extensions, Remove all") && host.contains(text: "Display name, Fixture name")
+                && !host.contains(text: "Entitlements, Strict")
+        }
+    }
+
+    @MainActor
     func testHelpBatchControlsRememberTheirState() async throws {
         let fixture = try await WorkspaceUIFixture()
         defer { fixture.close() }
@@ -245,7 +268,7 @@ private final class LayoutTestWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Uses public AppKit views, table selection, and accessibility APIs in-process.
+/// Uses public AppKit views and accessibility APIs in-process.
 /// A graphical macOS session is required; Accessibility permission is not required.
 @MainActor
 final class AccessibilityHost {

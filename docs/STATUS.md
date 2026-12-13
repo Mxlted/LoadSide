@@ -8,9 +8,9 @@ LoadSide targets native Apple Silicon on macOS 14+. Automatic HTTPS requires mac
 
 The source build uses the redesigned Workspace, Profiles, Library, Activity, Help, app icon and browser catalog. The [workspace captures](assets/README.md) show this build. The downloadable RC.3 artifacts retain the earlier interface.
 
-On 2026-12-13, `scripts/check.sh` passed on native Apple Silicon with macOS 27.2.1, Swift 6.4.2 and SDK 27.2. All **205 tests** passed without skips (161 core, 9 CLI, 35 app). The check also covered formatting, documentation links, packaging guards, the optimized ARM64 build, deployment and SDK metadata, CLI smoke and error paths, and tracked-file hygiene.
+On 2026-12-13, `scripts/check.sh` passed on native Apple Silicon with macOS 27.2.1, Swift 6.4.2 and SDK 27.2. All **206 tests** passed without skips (161 core, 9 CLI, 36 app). The check also covered formatting, documentation links, packaging guards, the optimized ARM64 build, deployment and SDK metadata, CLI smoke and error paths, and tracked-file hygiene.
 
-Hosted checks covered both workflows, the 940 × 610 minimum and 1100 × 740 default sizes, light, dark and increased contrast, navigation, editing, import failures and isolated populated fixtures. An isolated local app launch exercised the five destinations, keyboard shortcuts, signing policies, unsigned options, reset and search. The local build uses an ad-hoc signature and has no notarization.
+Hosted checks covered both workflows, the 940 × 610 minimum and 1100 × 740 default sizes, light, dark and increased contrast, navigation, editing, accessibility labels for export plan values, import failures and isolated populated fixtures. An isolated local app launch exercised the five destinations, keyboard shortcuts, signing policies, unsigned options, reset and search. The local build uses an ad-hoc signature and has no notarization.
 
 An offline WebKit check rendered the catalog with synthetic metadata at 320, 390 and 820 points. All three widths fit without horizontal scrolling. Only the eligible entry offered installation. No live sharing link or device install was used for that check. The outstanding production requirements below still apply.
 
