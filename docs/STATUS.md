@@ -1,8 +1,14 @@
 # Delivery status
 
-**0.1.0-rc.4 is an experimental prerelease. It is ad-hoc signed and has not been notarized.**
+[LoadSide 0.1.0](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) targets Apple Silicon and macOS 14+. Automatic HTTPS requires macOS 15+. See [what changed](releases/0.1.0.md) and [open compatibility tests](#compatibility-coverage).
 
-LoadSide targets native Apple Silicon on macOS 14+. Automatic HTTPS requires macOS 15+. The public source repository is [Mxlted/LoadSide](https://github.com/Mxlted/LoadSide); [prerelease downloads](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4) are provided for evaluation. Production qualification remains gated on the evidence below.
+## Mac release verification
+
+The [official release](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) records the source commit, CI run, Apple notarization results and SHA-256 files for the DMG and ZIP. Both contain the same app and CLI. Check `Contents/Resources/BuildInfo.txt` for the exact commit, build type and toolchain.
+
+The [release checklist](RELEASING.md#publish-a-production-release) requires local and hosted checks on the merged commit, Developer ID signing and notarization on a trusted Mac, and verification of both draft downloads. The [public download workflow](https://github.com/Mxlted/LoadSide/actions/workflows/downloads.yml) repeats the checks on a separate Mac using hashes from the release machine.
+
+On 2026-12-13, a private production build of the RC.4 source passed Apple notarization for both app and DMG with zero issues. Both passed stapling and Gatekeeper. This rehearsal did not replace the public, ad-hoc RC.4 downloads. The stable version requires its own submissions.
 
 ## RC.4 verification
 
@@ -12,7 +18,7 @@ On 2026-12-13, `scripts/check.sh` passed on native Apple Silicon with macOS 27.2
 
 Hosted checks covered both workflows, the 940 × 610 minimum and 1100 × 740 default sizes, light, dark and increased contrast, navigation, editing, accessibility labels for export plan values, import failures and isolated populated fixtures. An isolated local app launch exercised the five destinations, keyboard shortcuts, signing policies, unsigned options, reset and search. The local build uses an ad-hoc signature and has no notarization.
 
-An offline WebKit check rendered the catalog with synthetic metadata at 320, 390 and 820 points. All three widths fit without horizontal scrolling. Only the eligible entry offered installation. No live sharing link or device install was used for that check. The outstanding production requirements below still apply.
+An offline WebKit check rendered the catalog with synthetic metadata at 320, 390 and 820 points. All three widths fit without horizontal scrolling. Only the eligible entry offered installation. No live sharing link or device install was used for that check.
 
 ## Published RC.3 verification
 
@@ -22,17 +28,18 @@ The repository now has a product-focused README with genuine empty-state applica
 
 On 2026-10-13, native builds and `scripts/check.sh` passed with **196 tests** (161 core, 9 CLI, 26 app), zero failures or skips; formatting, documentation links, shell syntax, packaging guards, optimized ARM64 build, deployment/SDK metadata, CLI smoke/error paths, and tracked-file hygiene. The local host was macOS 27.0.1 with Swift 6.4. [Initial RC.3 hosted CI](https://github.com/Mxlted/LoadSide/actions/runs/38422518763) also passed the full check, packaging, and artifact upload on macOS 15 with Xcode 26.3. Independent review found no remaining blocking code findings.
 
-The [RC.3 qualification record](QUALIFICATION-0.1.0-rc.3.md) preserves the initial evaluation snapshot and remaining production gates. Published artifacts carry their exact source and toolchain in `Contents/Resources/BuildInfo.txt`, with a matching SHA-256 asset on the release page. [CI runs](https://github.com/Mxlted/LoadSide/actions/workflows/ci.yml) record checks for each commit. Historical evidence remains in the [development verification log](history/2026-10.md) and [RC.1](QUALIFICATION-0.1.0-rc.1.md) / [RC.2](QUALIFICATION-0.1.0-rc.2.md) records. Those earlier records do not qualify RC.3.
+The [RC.3 qualification record](QUALIFICATION-0.1.0-rc.3.md) preserves the initial evaluation snapshot and the release requirements at that time. Published artifacts carry their exact source and toolchain in `Contents/Resources/BuildInfo.txt`, with a matching SHA-256 asset on the release page. [CI runs](https://github.com/Mxlted/LoadSide/actions/workflows/ci.yml) record checks for each commit. Historical evidence remains in the [development verification log](history/2026-10.md) and [RC.1](QUALIFICATION-0.1.0-rc.1.md) / [RC.2](QUALIFICATION-0.1.0-rc.2.md) records. Those earlier records do not qualify RC.3.
 
-## Outstanding production qualification
+## Compatibility coverage
 
-- Physical-device installation, app/extension runtime, injected-library behavior, and OTA transfer/install qualification for the supported policy matrix.
-- Real authorized identity signing and external `codesign` access on each qualified macOS version; synthetic imported-key tests do not establish certificate trust.
-- Actual macOS 14 execution, current-macOS end-to-end qualification, and full accessibility checks (VoiceOver, keyboard-only use, system accessibility settings).
-- Developer ID Application signing, accepted notarization, stapling, Gatekeeper assessment, and independent download testing of the exact release archive.
+The following checks remain open. Mac distribution checks and automated fixtures cannot establish these results.
 
-Use the [release checklist](RELEASING.md) to collect exact-commit evidence. Synthetic fixtures, unit tests, and local signature verification establish particular mechanics; they cannot establish Apple device trust or app runtime behavior. Do not tag or publish a production release while these gates remain open.
+- Signing an IPA with an authorized iOS identity and verifying external `codesign` access through the temporary keychain.
+- Installing and launching on physical devices, including extensions, injected code, preserved identifiers and over-the-air installation.
+- Running on macOS 14 and completing end-to-end accessibility testing with VoiceOver, keyboard navigation and system accessibility settings.
+
+Record results against the [compatibility checklist](RELEASING.md#compatibility-testing) for the tested commit and devices.
 
 ## Evaluation artifacts
 
-Local packaging maintains `dist/LoadSide.app` and its bundled CLI link, `dist/loadside`. The prerelease provides a drag-to-Applications DMG and a ZIP with matching checksums. These artifacts are labeled `macOS-arm64-local` and are ad-hoc signed, not notarized. Source IPAs, signing material, and private qualification logs remain outside the public repository and distributables.
+Downloads with `macOS-arm64-local` in the name are ad-hoc signed evaluation builds without notarization. Local packaging maintains `dist/LoadSide.app` and its bundled CLI link, `dist/loadside`. Source IPAs, signing material and private logs stay outside the public repository and distributables.

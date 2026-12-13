@@ -36,11 +36,11 @@ Drop your IPA, certificate and profiles together. The export plan shows the sugg
 
 ## Get LoadSide
 
-**[Download LoadSide 0.1.0-rc.4](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4)** for **Apple Silicon and macOS 14+**.
+**[Download LoadSide 0.1.0 for Apple Silicon](https://github.com/Mxlted/LoadSide/releases/download/v0.1.0/LoadSide-0.1.0-macOS-arm64.dmg)** · [ZIP and checksums](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0)
 
-Open the **DMG**, drag **LoadSide** to **Applications**, then launch it from there. A ZIP is also available, and both include the CLI. Automatic HTTPS requires macOS 15+.
+Open the DMG, drag **LoadSide** to **Applications** and launch it. Both downloads include the Developer ID signed, Apple-notarized app and its CLI.
 
-This is an **experimental prerelease**, ad-hoc signed and not notarized. macOS may ask for [per-app approval](docs/INSTALLATION.md#first-launch). Device compatibility and full macOS 14 qualification remain incomplete. See [installation](docs/INSTALLATION.md) for checksums and source builds, and [verification status](docs/STATUS.md) for test coverage.
+Requires macOS 14+ on Apple Silicon. Automatic HTTPS needs macOS 15+. See [installation](docs/INSTALLATION.md) and [test coverage](docs/STATUS.md#compatibility-coverage) for macOS 14 and device limitations.
 
 ## Your first export
 
