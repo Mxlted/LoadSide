@@ -33,3 +33,14 @@ struct JobRecord: Identifiable, Codable {
     var jobMode: JobMode?
     var injectionResult: InjectionExportResult?
 }
+
+extension JobRecord {
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty { return true }
+        return [
+            sourceName, output.lastPathComponent, result?.displayName, injectionResult?.displayName,
+            result?.bundleIdentifier, injectionResult?.bundleIdentifier, status.title, errorCode, jobMode?.title
+        ].contains { $0?.localizedCaseInsensitiveContains(term) == true }
+    }
+}

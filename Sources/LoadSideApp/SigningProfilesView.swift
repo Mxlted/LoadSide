@@ -6,135 +6,155 @@ struct SigningProfilesView: View {
     @State private var showSave = false
     @State private var renaming: SavedSigningProfile?
     @State private var deleting: SavedSigningProfile?
+    @State private var targeted = false
+    @State private var search = ""
+
+    private var profiles: [SavedSigningProfile] {
+        model.savedSigningProfiles.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 20) {
-                    heading
-                    Spacer(minLength: 20)
-                    saveButton
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                PageHeading(title: "Signing Profiles")
+                Spacer()
+                if model.isManagingSigningProfiles {
+                    ProgressView().controlSize(.small).accessibilityLabel("Updating profiles")
                 }
-                VStack(alignment: .leading, spacing: 16) {
-                    heading
-                    saveButton
+                if model.canSaveSigningProfile && model.selectedSigningProfileID == nil {
+                    Button("Save Current Identity…") { showSave = true }.buttonStyle(ActionStyle(kind: .primary))
+                }
+                Button(action: model.chooseSigningFiles) {
+                    Label("Import signing files…", systemImage: "plus")
+                }
+                .help("Importing a certificate here replaces the current signing files. Saved profiles stay intact.")
+                .disabled(model.inputsLocked)
+            }
+            .padding(.top, AppMetrics.pagePadding)
+            if !model.savedSigningProfiles.isEmpty {
+                HStack {
+                    Text("\(model.savedSigningProfiles.count) saved").smallLabel()
+                    Spacer()
+                    FilterField(prompt: "Find a profile", text: $search).frame(maxWidth: 240)
                 }
             }
-            if let notice = model.savedProfileNotice { InlineNotice(message: notice, color: Palette.accent, symbol: "info.circle") }
-            if model.isManagingSigningProfiles { ProgressView("Updating profile library…").controlSize(.small).font(.system(size: 12)) }
+            if let notice = model.savedProfileNotice {
+                HStack(alignment: .top) {
+                    InlineNotice(message: notice, color: Palette.accent, symbol: "info.circle")
+                    RemoveButton(label: "Dismiss profile notice") { model.savedProfileNotice = nil }
+                }
+            }
             if model.savedSigningProfiles.isEmpty {
                 EmptyState(
-                    symbol: "person.crop.rectangle.stack", title: "No saved signing profiles",
-                    description:
-                        "Import a certificate and provisioning profiles in the workspace, then save them for your next app. Remembering the password in Keychain is optional.",
+                    symbol: "person.text.rectangle", title: "No saved signing profiles",
+                    description: model.canSaveSigningProfile
+                        ? "Save the current identity to reuse it with your next IPA."
+                        : "Drop a P12 and its provisioning profiles here. Enter the password in Workspace, then choose Save profile.",
                     actionTitle: "Open Workspace",
                     action: {
                         model.jobMode = .sign
                         model.section = .workspace
                     }
                 )
-                .disabled(model.isRunning || model.isManagingSigningProfiles)
+                .disabled(model.inputsLocked)
+            } else if profiles.isEmpty {
+                EmptyState(
+                    symbol: "magnifyingglass", title: "No matching profiles", description: "Try another profile name.",
+                    actionTitle: "Clear search", action: { search = "" })
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 370), spacing: 16, alignment: .top)], spacing: 16) {
-                        ForEach(model.savedSigningProfiles) { profile in profileRow(profile) }
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        Rule()
+                        ForEach(profiles) { profile in
+                            profileRow(profile)
+                            Rule()
+                        }
                     }
                 }
-                Label(
-                    "Saved copies stay on this Mac. Passwords are remembered in Keychain only when you choose.", systemImage: "lock.shield"
-                )
-                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-        }.padding(AppMetrics.pagePadding)
-            .sheet(isPresented: $showSave) { SaveSigningProfileSheet(model: model) }
-            .sheet(item: $renaming) { profile in RenameSigningProfileSheet(model: model, profile: profile) }
-            .alert("Delete signing profile?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-                Button("Cancel", role: .cancel) { deleting = nil }
-                Button("Delete", role: .destructive) {
-                    if let profile = deleting { Task { await model.deleteSigningProfile(profile.id) } }
-                    deleting = nil
-                }
-            } message: {
-                Text(
-                    "Delete “\(deleting?.name ?? "")” and its saved file copies and remembered password. Original imported files are preserved. If this profile is selected, its signing inputs will be cleared."
-                )
-            }
-    }
-
-    private var heading: some View {
-        PageHeading(title: "Signing Profiles", detail: "Your saved certificates and provisioning profiles.")
-    }
-
-    private var saveButton: some View {
-        Button {
-            showSave = true
-        } label: {
-            Label("Save Current Identity…", systemImage: "plus")
+            Label("Copies stay on this Mac. Passwords are saved in Keychain only if you choose.", systemImage: "lock")
+                .helperText().padding(.bottom, 22)
         }
-        .disabled(!model.canSaveSigningProfile)
-        .help(
-            model.canSaveSigningProfile
-                ? "Save the signing identity currently loaded in the workspace"
-                : "Import a certificate and provisioning profiles in the workspace first")
+        .padding(.horizontal, AppMetrics.pagePadding)
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            model.accept(urls, kind: .signingFiles)
+        } isTargeted: {
+            targeted = $0
+        }
+        .overlay {
+            if targeted && !model.inputsLocked {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.accent, lineWidth: 2)
+                    .padding(6).allowsHitTesting(false)
+            }
+        }
+        .sheet(isPresented: $showSave) { SaveSigningProfileSheet(model: model) }
+        .sheet(item: $renaming) { profile in RenameSigningProfileSheet(model: model, profile: profile) }
+        .alert("Delete signing profile?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Cancel", role: .cancel) { deleting = nil }
+            Button("Delete", role: .destructive) {
+                if let profile = deleting { Task { await model.deleteSigningProfile(profile.id) } }
+                deleting = nil
+            }
+        } message: {
+            Text(
+                "Delete “\(deleting?.name ?? "")”, its copies and its remembered password. Original files stay intact. Deleting the selected profile clears the signing inputs."
+            )
+        }
     }
 
     private func profileRow(_ profile: SavedSigningProfile) -> some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top, spacing: 12) {
-                    SymbolTile(symbol: "person.crop.rectangle", size: 40)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(profile.name).font(.system(size: 16, weight: .semibold)).lineLimit(2).help(profile.name)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(profile.profileCount) provisioning profile\(profile.profileCount == 1 ? "" : "s")")
-                            Label(
-                                profile.remembersPassword ? "Password in Keychain" : "Password not saved",
-                                systemImage: profile.remembersPassword ? "lock.fill" : "lock.open")
-                        }.font(.system(size: 13)).foregroundStyle(.secondary)
+        let selected = model.selectedSigningProfileID == profile.id
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 18) {
+                Image(systemName: selected ? "checkmark.seal.fill" : "person.text.rectangle")
+                    .font(.system(size: 26)).foregroundStyle(selected ? Palette.success : Palette.muted)
+                    .frame(width: 39).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(profile.name).font(.system(size: 16, weight: .semibold)).lineLimit(2).help(profile.name)
+                    if profile.issue == nil {
+                        Text(
+                            "\(profile.profileCount) provisioning profile\(profile.profileCount == 1 ? "" : "s") · \(profile.remembersPassword ? "Password in Keychain" : "Password not saved")"
+                        )
+                        .helperText()
                     }
-                    Spacer(minLength: 0)
-                    Menu {
-                        Button("Rename…") { renaming = profile }
-                        Button("Delete…", role: .destructive) { deleting = profile }
-                    } label: {
-                        Image(systemName: "ellipsis")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                // Unreadable records use sentinel dates, never present them as real metadata.
+                VStack(alignment: .leading, spacing: 5) {
+                    if profile.expiresAt != .distantPast {
+                        let expired = profile.expiresAt <= Date()
+                        Text(
+                            "\(expired ? "Expired" : "Earliest expiry") \(profile.expiresAt.formatted(date: .abbreviated, time: .omitted))"
+                        )
+                        .foregroundStyle(expired ? Palette.warning : Palette.ink)
                     }
-                    .menuStyle(.borderlessButton).frame(width: AppMetrics.iconButtonSize, height: AppMetrics.iconButtonSize).help(
-                        "Actions for \(profile.name)"
-                    ).accessibilityLabel("Actions for \(profile.name)")
-                    .disabled(model.isRunning || model.isManagingSigningProfiles)
-                }
-                // Unreadable metadata has sentinel dates, not verified save/expiry dates.
-                if profile.createdAt != .distantPast || profile.expiresAt != .distantPast {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if profile.createdAt != .distantPast {
-                            Text("Saved \(profile.createdAt.formatted(date: .abbreviated, time: .omitted))")
-                        }
-                        if profile.expiresAt != .distantPast {
-                            Text("Earliest expiry \(profile.expiresAt.formatted(date: .abbreviated, time: .omitted))")
-                                .foregroundStyle(profile.expiresAt <= Date() ? Palette.warning : Color.secondary)
-                        }
-                    }.font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                if let issue = profile.issue { InlineNotice(message: issue, color: Palette.error) }
-                HStack {
-                    if model.selectedSigningProfileID == profile.id {
-                        Label("Selected", systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                    if profile.createdAt != .distantPast {
+                        Text("Saved \(profile.createdAt.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(Palette.muted)
                     }
-                    Spacer()
-                    Button(model.selectedSigningProfileID == profile.id ? "Open" : "Use Profile") {
-                        Task {
-                            await model.selectSigningProfile(profile.id)
-                            if model.selectedSigningProfileID == profile.id {
-                                model.jobMode = .sign
-                                model.section = .workspace
-                            }
-                        }
-                    }.disabled(model.isRunning || model.isManagingSigningProfiles || profile.issue != nil)
+                }.font(.system(size: 13)).frame(width: 193, alignment: .leading)
+                if selected {
+                    Text("Selected").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.success)
                 }
+                Button(selected ? "Open" : "Use Profile") {
+                    Task {
+                        await model.selectSigningProfile(profile.id)
+                        if model.selectedSigningProfileID == profile.id {
+                            model.jobMode = .sign
+                            model.section = .workspace
+                        }
+                    }
+                }.disabled(model.inputsLocked || profile.issue != nil)
+                Menu {
+                    Button("Rename…") { renaming = profile }.disabled(profile.issue != nil)
+                    Button("Delete…", role: .destructive) { deleting = profile }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Actions for \(profile.name)")
+                .disabled(model.inputsLocked)
             }
-        }
+            if let issue = profile.issue, issue != model.savedProfileNotice { InlineNotice(message: issue, color: Palette.error) }
+        }.padding(.vertical, 18)
     }
 }
 
@@ -143,6 +163,7 @@ struct SaveSigningProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var rememberPassword = false
+    @State private var enteredPassword = ""
     @State private var attemptedSave = false
     @FocusState private var nameFocused: Bool
 
@@ -150,28 +171,33 @@ struct SaveSigningProfileSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Save signing profile").font(.system(size: 20, weight: .semibold))
-                Text("Reuse this certificate and its provisioning profiles.").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("Reuse this certificate and its provisioning profiles.").font(.system(size: 13)).foregroundStyle(Palette.muted)
             }
-            TextField("Profile name", text: $name).inputField().focused($nameFocused).accessibilityLabel("Signing profile name")
+            VStack(alignment: .leading, spacing: 10) {
+                TextField("Profile name", text: $name).inputField().focused($nameFocused).accessibilityLabel("Signing profile name")
+                SecureField("P12 password", text: $enteredPassword).inputField().accessibilityLabel("Certificate password")
+            }.disabled(model.isManagingSigningProfiles)
             Panel(padding: 13) {
                 VStack(alignment: .leading, spacing: 9) {
                     if let certificate = model.certificate { FileRow(url: certificate, symbol: "key.horizontal") }
                     Text(
                         "\(model.profiles.count) provisioning profile\(model.profiles.count == 1 ? "" : "s") will be copied with the certificate."
-                    ).font(.system(size: 12)).foregroundStyle(.secondary)
+                    ).font(.system(size: 12)).foregroundStyle(Palette.muted)
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Toggle("Remember P12 password in Keychain", isOn: $rememberPassword).toggleStyle(.checkbox).font(.system(size: 13))
+                Toggle("Remember P12 password in Keychain", isOn: $rememberPassword).disabled(model.isManagingSigningProfiles).toggleStyle(
+                    .checkbox
+                ).tint(Palette.selection).font(.system(size: 13))
                 Text(
                     rememberPassword
                         ? "The current password will be stored as a local Keychain password item. The signing identity is never imported into your login keychain."
                         : "The password will not be saved. Enter it again when you use this signing profile."
                 )
-                .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
             if attemptedSave, let notice = model.savedProfileNotice { InlineNotice(message: notice, color: Palette.error) }
-            Divider()
+            Rule()
             HStack {
                 if model.isManagingSigningProfiles { ProgressView().controlSize(.small) }
                 Spacer()
@@ -180,15 +206,22 @@ struct SaveSigningProfileSheet: View {
                     attemptedSave = true
                     let previousIDs = Set(model.savedSigningProfiles.map(\.id))
                     Task {
-                        await model.saveSigningProfile(name: name, rememberPassword: rememberPassword)
+                        await model.saveSigningProfile(name: name, rememberPassword: rememberPassword, enteredPassword: enteredPassword)
                         if model.savedSigningProfiles.contains(where: { !previousIDs.contains($0.id) }) { dismiss() }
                     }
-                }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                }.keyboardShortcut(.defaultAction).buttonStyle(ActionStyle(kind: .primary))
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.canSaveSigningProfile)
             }
-        }.padding(31).frame(width: 517)
+        }.padding(28).frame(width: 472).background(Palette.background).buttonStyle(ActionStyle())
             .interactiveDismissDisabled(model.isManagingSigningProfiles)
-            .onAppear { nameFocused = true }
+            .onAppear {
+                enteredPassword = model.password
+                nameFocused = true
+            }
+            .onChange(of: model.certificate) { _, _ in
+                enteredPassword = ""
+                if !model.isManagingSigningProfiles { dismiss() }
+            }
     }
 }
 
@@ -216,10 +249,10 @@ private struct RenameSigningProfileSheet: View {
                             dismiss()
                         }
                     }
-                }.keyboardShortcut(.defaultAction).disabled(
+                }.keyboardShortcut(.defaultAction).buttonStyle(ActionStyle(kind: .primary)).disabled(
                     name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isManagingSigningProfiles)
             }
-        }.padding(26).frame(width: 429).onAppear { name = profile.name }
+        }.padding(26).frame(width: 429).background(Palette.background).buttonStyle(ActionStyle()).onAppear { name = profile.name }
             .interactiveDismissDisabled(model.isManagingSigningProfiles)
     }
 }

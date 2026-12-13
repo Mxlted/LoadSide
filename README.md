@@ -15,39 +15,39 @@ A native macOS app and CLI for signing decrypted IPAs with your own certificate 
 
 </div>
 
-![LoadSide's native signing workspace with IPA, certificate, provisioning profile, and injection controls](docs/assets/workspace-dark.jpg)
+![LoadSide in light appearance with the IPA drop area and signing files beside the export plan](docs/assets/workspace-light.png)
 
 ## Your signing workspace
 
-Bring an IPA and your signing files, review the signing plan, and export. LoadSide checks the app, profiles, entitlements, and nested code, then verifies local signatures before publishing the output. Your original files stay untouched.
+Drop your IPA, certificate and profiles together. The export plan shows the suggested filename, bundle ID, extensions, entitlements policy and added libraries. LoadSide verifies the signed copy on your Mac before saving it. The originals stay untouched.
 
-- **Native, focused workflow.** Drag in files, inspect extensions, follow real progress, and review actionable diagnostics in Activity.
-- **Reusable signing profiles.** Keep private local copies of signing files, with optional password storage in macOS Keychain. Signing keys use a temporary, isolated keychain.
-- **Injection when you need it.** Add supported DEBs, dylibs, and frameworks while signing, or use **Inject only** to prepare an unsigned IPA without signing credentials.
-- **A library on your Mac.** Keep verified exports together and explicitly share downloads or eligible OTA install links through local HTTP, your HTTPS server, or automatic HTTPS.
-- **Automation included.** The bundled CLI runs the same engine, supports structured output, and keeps passwords out of command-line arguments.
+- **Reuse a signing profile.** Store private copies of signing files on this Mac. Remembering a password in macOS Keychain is optional.
+- **Add libraries.** Include supported DEBs, dylibs and frameworks, or choose **Inject only** to prepare an unsigned IPA.
+- **Review an export.** Search Activity by app, status or error code and filter the event log to show warnings and errors.
+- **Share from Library.** Offer local downloads, or use HTTPS for eligible OTA installs. Sharing starts only when requested.
+- **Automate with the CLI.** Use the same engine with structured output and keep passwords out of command-line arguments.
 
 <details>
 <summary>See the unsigned injection workflow</summary>
 
-![LoadSide in Inject only mode, showing the injection drop area and the requirement to sign before installation](docs/assets/inject-only-dark.jpg)
+![Inject only in dark appearance with the library drop area and an unsigned output warning](docs/assets/inject-only-dark.png)
 
 </details>
 
 ## Get LoadSide
 
-**[Download LoadSide 0.1.0-rc.3](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.3)** for **Apple Silicon and macOS 14+**.
+**[Download LoadSide 0.1.0 for Apple Silicon](https://github.com/Mxlted/LoadSide/releases/download/v0.1.0/LoadSide-0.1.0-macOS-arm64.dmg)** · [ZIP and checksums](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0)
 
-Open the **DMG**, drag **LoadSide** to **Applications**, then launch it from there. A ZIP is also available, and both include the CLI. Automatic HTTPS requires macOS 15+.
+Open the DMG, drag **LoadSide** to **Applications** and launch it. Both downloads include the Developer ID signed, Apple-notarized app and its CLI.
 
-This is an **experimental prerelease**, ad-hoc signed and not notarized. macOS may ask for [per-app approval](docs/INSTALLATION.md#first-launch). Device compatibility and full macOS 14 qualification remain incomplete. See [installation](docs/INSTALLATION.md) for checksums and source builds, and [verification status](docs/STATUS.md) for test coverage.
+Requires macOS 14+ on Apple Silicon. Automatic HTTPS needs macOS 15+. See [installation](docs/INSTALLATION.md) and [test coverage](docs/STATUS.md#compatibility-coverage) for macOS 14 and device limitations.
 
 ## Your first export
 
-1. Add a decrypted `.ipa` in **Workspace** and choose **Sign & export**.
-2. Select a saved signing profile, or add your `.p12`, password, and `.mobileprovision` files.
-3. Review the signing plan and any identifier, extension, or entitlement diagnostics. Add compatible injections if needed.
-4. Choose a new output path and select **Sign & Export**. Review the result in **Activity** or **Local Library**.
+1. In **Workspace**, choose **Sign & export** and open a decrypted `.ipa`.
+2. Select a saved profile or add your `.p12` and `.mobileprovision` files. Enter the certificate password if required.
+3. Review the **Export plan** and any warnings. Choose **Edit** to change signing options.
+4. Choose **Sign & Export** (⌘R) and a new filename. Find the signed copy in **Library** and the checks in **Activity**.
 
 The [getting-started guide](docs/GETTING_STARTED.md) explains the policies and the unsigned injection workflow. The app also includes built-in Help.
 
@@ -55,9 +55,9 @@ The [getting-started guide](docs/GETTING_STARTED.md) explains the policies and t
 
 LoadSide works with decrypted apps you are authorized to modify. It does not decrypt App Store apps, create Apple credentials, bypass device provisioning, or make arbitrary jailbreak tweaks compatible with stock iOS.
 
-**Keep original** preserves metadata bundle IDs by default; the default experimental extension policy may reuse the main profile's signing identity. Both can produce identity mismatches with unverified device behavior. Matching profiles are preferred, and Strict entitlements remains the default. A verified local signature is not proof that an app installs or works on a device. Read [compatibility](docs/COMPATIBILITY.md) before choosing a policy.
+**Keep original** preserves metadata bundle IDs by default. The default experimental extension policy may reuse the main profile's signing identity. Both can produce identity mismatches with unverified device behavior. Matching profiles are preferred, and Strict entitlements remains the default. A verified local signature is not proof that an app installs or works on a device. Read [compatibility](docs/COMPATIBILITY.md) before choosing a policy.
 
-Signing stays local. Sharing starts only when requested; automatic HTTPS routes library traffic through Cloudflare, and anyone with the private sharing link can download it. See [sharing](docs/SHARING.md) and [security](SECURITY.md).
+Signing stays local. Automatic HTTPS routes library traffic through Cloudflare. Anyone with the sharing link can download the entire library, including new signed exports. See [sharing](docs/SHARING.md) and [security](SECURITY.md).
 
 ## Contribute
 

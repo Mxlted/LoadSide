@@ -1,17 +1,17 @@
-name: Release qualification
-description: Record sanitized release candidate evidence for maintainer review
+name: Compatibility testing
+description: Record device and Mac compatibility evidence for a specific commit
 title: 'Qualify LoadSide '
 body:
   - type: markdown
     attributes:
       value: |
-        Complete the matrix in docs/RELEASING.md for one exact commit. A passing build or this issue alone does not qualify a release.
+        Use the compatibility checklist in docs/RELEASING.md. Record observed results and mark untested cases explicitly. Mac distribution checks are tracked separately.
         Do not attach credentials, profiles, private keys, customer IPAs, device identifiers, private paths, or unredacted logs.
   - type: input
     id: version
     attributes:
       label: Candidate version
-      placeholder: 0.1.0-rc.3
+      placeholder: 0.1.0
     validations:
       required: true
   - type: input
@@ -44,7 +44,7 @@ body:
   - type: textarea
     id: blockers
     attributes:
-      label: Remaining blockers
-      description: Include incomplete device, accessibility, minimum-macOS, production-signing, notarization, and download verification checks.
+      label: Known failures and remaining coverage
+      description: Distinguish defects from incomplete device, accessibility, minimum-macOS and other testing.
     validations:
       required: true
