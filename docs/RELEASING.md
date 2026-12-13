@@ -4,7 +4,7 @@ An official release distributes the Mac app and its bundled CLI. It requires a v
 
 ## Release notes
 
-Write the GitHub release body in `docs/releases/<version>.md`. Use short bullets for changes that affect the app or CLI. Highlight breaking changes, migration steps, system requirements and known issues that affect use. Link to a relevant guide when readers need details. Resolve relative links against the release tag before publishing.
+Write the GitHub release body in `docs/releases/<version>.md`. For the first stable release or a major redesign, introduce the main workflows with a genuine app screenshot. For routine updates, use short bullets for changes that affect the app or CLI. Highlight breaking changes, migration steps, system requirements and known issues that affect use. Link to a relevant guide when readers need details. Resolve relative links against the release tag before publishing.
 
 Leave routine installation instructions in the [installation guide](INSTALLATION.md). Keep signing and notarization details, checksums, test counts, CI links and untested scenarios in [status](STATUS.md) and the release records. GitHub already lists the downloads.
 
