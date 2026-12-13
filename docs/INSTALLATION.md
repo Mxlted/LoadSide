@@ -1,30 +1,30 @@
 # Installation
 
-LoadSide targets **macOS 14 or later on Apple Silicon**. Intel Macs and Rosetta sessions are unsupported. Automatic HTTPS sharing needs macOS 15 or later; signing, injection, and local/custom HTTPS sharing retain the macOS 14 target. Minimum-version runtime qualification remains outstanding.
+LoadSide targets **macOS 14 or later on Apple Silicon**. Intel Macs and Rosetta sessions are unsupported. Automatic HTTPS requires macOS 15 or later. Testing on macOS 14 and physical iOS devices remains open. See [test coverage](STATUS.md#compatibility-coverage).
 
 ## Download and install
 
-Get **0.1.0-rc.4** from [GitHub Releases](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4). This experimental prerelease is **ad-hoc signed and not notarized**. Device installation/runtime and full macOS 14 qualification remain incomplete; see [verification status](STATUS.md).
-
-1. Download `LoadSide-0.1.0-rc.4-macOS-arm64-local.dmg`.
+1. Download [LoadSide 0.1.0 for Mac](https://github.com/Mxlted/LoadSide/releases/download/v0.1.0/LoadSide-0.1.0-macOS-arm64.dmg).
 2. Open the DMG and drag **LoadSide** onto **Applications**.
 3. Eject the disk image and open **LoadSide** from Applications.
 
-The ZIP contains the same app: unzip it and move `LoadSide.app` into Applications. Choose the DMG or ZIP asset, not GitHub's automatically generated source-code archives. The `-local` label identifies an ad-hoc build; it does not mean you need to compile it.
+If you prefer a ZIP, choose `LoadSide-0.1.0-macOS-arm64.zip` on the [release page](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0). Unzip it and move `LoadSide.app` into Applications. Both formats include the CLI. GitHub's source archives require a separate build.
 
 ### First launch
 
-macOS may block this prerelease because it has not been notarized. After checking that you downloaded it from this repository, try opening it, then use **System Settings > Privacy & Security > Open Anyway** if you choose to proceed. This grants an exception for this app. See [Apple's instructions](https://support.apple.com/en-us/102445); do not disable Gatekeeper globally. If macOS reports malware or damaged content, stop and verify the download instead of bypassing that warning.
+The official app is signed with Developer ID and notarized by Apple. macOS may ask you to confirm opening a downloaded app. If it reports a damaged app, malware or an unverifiable developer, stop and check the download. Keep Gatekeeper enabled.
+
+Earlier `-local` downloads use ad-hoc signatures and lack notarization. Replace them with the official app. See [Apple’s guide to opening apps](https://support.apple.com/en-us/102445) for details.
 
 ### Verify a download
 
-Download the matching `.sha256` asset into the same folder. In Terminal, change to that folder and run:
+Save the matching `.sha256` file next to the downloaded archive. In Terminal, change to that folder and run the following command for the DMG.
 
 ```sh
-shasum -a 256 -c LoadSide-0.1.0-rc.4-macOS-arm64-local.dmg.sha256
+shasum -a 256 -c LoadSide-0.1.0-macOS-arm64.dmg.sha256
 ```
 
-The result should say `OK`. For the ZIP, use its `.zip.sha256` file instead. The CLI is bundled at `/Applications/LoadSide.app/Contents/Helpers/loadside`; run it with `--help` or follow the [CLI guide](CLI.md).
+Look for `OK`. For the ZIP, use its `.zip.sha256` file instead. The CLI is bundled at `/Applications/LoadSide.app/Contents/Helpers/loadside`. Run it with `--help` or follow the [CLI guide](CLI.md).
 
 ## Build a local evaluation copy
 

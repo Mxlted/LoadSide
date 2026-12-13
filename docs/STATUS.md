@@ -1,8 +1,14 @@
 # Delivery status
 
-**0.1.0-rc.4 is an experimental prerelease. It is ad-hoc signed and has not been notarized.**
+[LoadSide 0.1.0](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) targets Apple Silicon and macOS 14+. Automatic HTTPS requires macOS 15+. See [what changed](releases/0.1.0.md) and [open compatibility tests](#compatibility-coverage).
 
-LoadSide targets native Apple Silicon on macOS 14+. Automatic HTTPS requires macOS 15+. The public source repository is [Mxlted/LoadSide](https://github.com/Mxlted/LoadSide); [prerelease downloads](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4) are provided for evaluation. See the [official release checklist](RELEASING.md#publish-a-production-release).
+## Mac release verification
+
+The [official release](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) records the source commit, CI run, Apple notarization results and SHA-256 files for the DMG and ZIP. Both contain the same app and CLI. Check `Contents/Resources/BuildInfo.txt` for the exact commit, build type and toolchain.
+
+The [release checklist](RELEASING.md#publish-a-production-release) requires local and hosted checks on the merged commit, Developer ID signing and notarization on a trusted Mac, and verification of both draft downloads. The [public download workflow](https://github.com/Mxlted/LoadSide/actions/workflows/downloads.yml) repeats the checks on a separate Mac using hashes from the release machine.
+
+On 2026-12-13, a private production build of the RC.4 source passed Apple notarization for both app and DMG with zero issues. Both passed stapling and Gatekeeper. This rehearsal did not replace the public, ad-hoc RC.4 downloads. The stable version requires its own submissions.
 
 ## RC.4 verification
 

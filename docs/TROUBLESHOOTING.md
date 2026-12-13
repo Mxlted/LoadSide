@@ -6,7 +6,7 @@ For an export failure, search **Activity** by app, status or error code. Filter 
 
 - **Unsupported architecture:** use an Apple Silicon Mac and a native terminal/toolchain. Intel and Rosetta builds are intentionally rejected.
 - **SDK or deployment metadata mismatch:** select the intended full Xcode installation, rebuild with `scripts/check.sh`, then package normally. `--skip-build` cannot repair stale binaries. `scripts/clean.sh` removes build caches while keeping `dist` and user inputs.
-- **macOS cannot verify an evaluation app:** local builds are ad-hoc signed and unnotarized. Verify its origin and checksum, then follow the [first-launch instructions](INSTALLATION.md#first-launch) for a per-app exception if you choose to proceed. Do not disable system-wide security controls.
+- **macOS cannot verify LoadSide.** If the filename includes `-local`, replace it with the [official download](INSTALLATION.md#download-and-install). Check the checksum and [first-launch guidance](INSTALLATION.md#first-launch). Keep Gatekeeper enabled.
 - **Tests need a desktop session:** hosted SwiftUI tests require a macOS WindowServer session. The native password test can require an unlocked Keychain. See [Contributing](../CONTRIBUTING.md#tests-and-safety).
 
 ## Signing and injection
