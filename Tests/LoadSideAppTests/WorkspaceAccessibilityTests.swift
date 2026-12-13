@@ -7,6 +7,29 @@ import XCTest
 
 final class WorkspaceAccessibilityTests: XCTestCase {
     @MainActor
+    func testExportPlanKeepsSpokenFieldNamesWithTheirValues() async throws {
+        let fixture = try await WorkspaceUIFixture()
+        defer { fixture.close() }
+        // Test the production summary directly. The outer scroll area only
+        // exposes the raw selectable values to in-process AppKit clients.
+        let host = AccessibilityHost(ExportPlanSummary(model: fixture.model).padding(24))
+        defer { host.close() }
+
+        try await host.wait("Review the signing plan with field names") {
+            host.contains(text: "Display name, Original") && host.contains(text: "Bundle ID, Keep original")
+                && host.contains(text: "Extensions, Reuse main") && host.contains(text: "Entitlements, Strict")
+                && host.contains(text: "Libraries, None")
+        }
+        fixture.model.displayName = "Fixture name"
+        fixture.model.removeExtensions = true
+        fixture.model.jobMode = .injectOnly
+        try await host.wait("Review edited unsigned values and omit the signing policy") {
+            host.contains(text: "Extensions, Remove all") && host.contains(text: "Display name, Fixture name")
+                && !host.contains(text: "Entitlements, Strict")
+        }
+    }
+
+    @MainActor
     func testHelpBatchControlsRememberTheirState() async throws {
         let fixture = try await WorkspaceUIFixture()
         defer { fixture.close() }
@@ -31,7 +54,7 @@ final class WorkspaceAccessibilityTests: XCTestCase {
     }
 
     @MainActor
-    func testSidebarNavigationUpdatesSelectionAndVisibleSections() async throws {
+    func testNavigationUpdatesSelectionAndVisibleSections() async throws {
         let fixture = try await WorkspaceUIFixture()
         defer { fixture.close() }
         let host = AccessibilityHost(MainView(model: fixture.model))
@@ -245,7 +268,7 @@ private final class LayoutTestWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Uses public AppKit views, table selection, and accessibility APIs in-process.
+/// Uses public AppKit views and accessibility APIs in-process.
 /// A graphical macOS session is required; Accessibility permission is not required.
 @MainActor
 final class AccessibilityHost {
@@ -278,8 +301,7 @@ final class AccessibilityHost {
         if !configuration.nativeWindow { view.sizingOptions = [] }
         window = LayoutTestWindow(
             contentRect: NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: configuration.size),
-            // These are content snapshots. A titlebar makes NavigationSplitView
-            // extend its hosting view into extra toolbar safe-area space.
+            // Capture content by default. Native window tests include AppKit's titlebar safe area.
             styleMask: configuration.nativeWindow ? [.titled, .closable, .resizable] : [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: configuration.appearance)
@@ -288,8 +310,7 @@ final class AccessibilityHost {
         window.orderFront(nil)
     }
 
-    /// Optional test artifacts only. These capture hosted content, not the
-    /// WindowServer-composited glass or application window chrome.
+    /// These optional captures include hosted content and omit window chrome.
     func snapshot(_ name: String) async throws {
         view.layoutSubtreeIfNeeded()
         pumpRunLoop()
@@ -383,43 +404,10 @@ final class AccessibilityHost {
     ) async throws {
         let control = try await element(identifier: identifier, label: label, labelPrefix: labelPrefix, role: role, file: file, line: line)
         XCTAssertTrue(control.isEnabled, "The requested control is disabled", file: file, line: line)
-        if let identifier, let (table, row) = nativeListRow(identifier: identifier) {
-            // SwiftUI's NSOutlineRow objects don't conform to NSAccessibilityRow
-            // in-process; its selected-rows AX setter traps while bridging them.
-            // Use AppKit's native selection path, retaining the real List binding.
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async {
-                    table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                    continuation.resume()
-                }
-            }
-            return
-        }
         let accepted = await withCheckedContinuation { continuation in
             DispatchQueue.main.async { continuation.resume(returning: control.press()) }
         }
         XCTAssertTrue(accepted, "The control did not accept its accessibility press action", file: file, line: line)
-    }
-
-    private func nativeListRow(identifier: String) -> (NSTableView, Int)? {
-        var pending: [NSView] = [view]
-        while let candidate = pending.popLast() {
-            pending.append(contentsOf: candidate.subviews)
-            guard
-                (candidate.accessibilityChildren() ?? []).contains(where: {
-                    AccessibilityElement(object: $0 as AnyObject).identifier == identifier
-                })
-            else { continue }
-            var ancestor = candidate.superview
-            while let parent = ancestor {
-                if let table = parent as? NSTableView {
-                    let row = table.row(for: candidate)
-                    if row >= 0 { return (table, row) }
-                }
-                ancestor = parent.superview
-            }
-        }
-        return nil
     }
 
     func find(identifier: String? = nil, label: String? = nil, labelPrefix: String? = nil, role: NSAccessibility.Role? = nil)

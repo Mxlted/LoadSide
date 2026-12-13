@@ -1,16 +1,28 @@
 # Release process
 
-LoadSide distinguishes experimental prereleases from qualified production releases. A maintainer may explicitly authorize an experimental prerelease after automated checks and artifact verification, with its limitations disclosed. Production releases require the complete qualification below.
+An official release distributes the Mac app and its bundled CLI. It requires a verified Developer ID build, Apple notarization and checked downloads. A local build can ship only as an explicitly authorized [experimental prerelease](#publish-an-experimental-prerelease).
+
+## Release notes
+
+Write the GitHub release body in `docs/releases/<version>.md`. For the first stable release or a major redesign, introduce the main workflows with a genuine app screenshot. For routine updates, use short bullets for changes that affect the app or CLI. Highlight breaking changes, migration steps, system requirements and known issues that affect use. Link to a relevant guide when readers need details. Resolve relative links against the release tag before publishing.
+
+Leave routine installation instructions in the [installation guide](INSTALLATION.md). Keep signing and notarization details, checksums, test counts, CI links and untested scenarios in [status](STATUS.md) and the release records. GitHub already lists the downloads.
 
 ## Automated gate
 
 Run `scripts/check.sh` on a clean checkout. CI is configured to run tests and CLI checks on an Apple Silicon macOS runner, then package an ARM64 local build. Workflows pin official GitHub Actions to commit hashes; Dependabot tracks updates. Confirm a successful run for the release commit in [GitHub Actions](https://github.com/Mxlted/LoadSide/actions); a local pass does not establish hosted-runner success. A green compile is not evidence of successful device installation. See [delivery status](STATUS.md) for current local test and credential-backed signing evidence.
 
-The version lives in `VERSION`. Keep the CLI version, UI fallback version, `CHANGELOG.md`, and `Assets/Info.plist` consistent. Use `MAJOR.MINOR.PATCH` with an optional prerelease suffix such as `-rc.3`; prereleases must stay marked as prereleases on GitHub. Packaging rejects malformed versions and stale CLI binaries. Full Git history is required because the bundle build number is the commit count; CI uses `fetch-depth: 0`. Commit all source and documentation changes before tagging. Never include customer archives or signing material in a fixture or artifact.
+The version lives in `VERSION`. Keep the CLI version, release notes, `CHANGELOG.md`, and `Assets/Info.plist` consistent. Use `MAJOR.MINOR.PATCH` with an optional prerelease suffix such as `-rc.3`; prereleases must stay marked as prereleases on GitHub. Packaging rejects malformed versions and stale CLI binaries. Full Git history is required because the bundle build number is the commit count; CI uses `fetch-depth: 0`. Commit all source and documentation changes before tagging. Never include customer archives or signing material in a fixture or artifact.
 
 ## Production qualification gate
 
-Record the exact commit, macOS version, Xcode version, device model/OS, distribution type, and sanitized result for each applicable case:
+Use the [production checklist](#publish-a-production-release) for each stable Mac release. Stop if a distribution check fails or a known defect makes the release unsafe. Record results for the exact commit. Keep private data out of the record.
+
+## Compatibility testing
+
+Record untested cases in [status](STATUS.md). They may remain open when shipping the Mac app. Mention a limitation in the release notes when it affects how people use that version. Claim device or OS verification only for cases that passed. A notarization ticket for LoadSide says nothing about an exported IPA.
+
+Use the compatibility issue template to record the exact commit, macOS and Xcode versions, applicable device model and OS, distribution type and observed results.
 
 - [ ] Decrypted app without extensions: import P12, sign, export, install, and launch.
 - [ ] With a real authorized identity on each qualified macOS version, verify external `codesign` access through the dedicated temporary keychain without changing the user's trust settings, default keychain, or search list. Synthetic key-operation tests do not establish this trust/access boundary.
@@ -30,10 +42,10 @@ Record the exact commit, macOS version, Xcode version, device model/OS, distribu
 - [ ] Cancellation during extraction, signing, and export: no final partial file, private keychain removed, original inputs unchanged.
 - [ ] Repeated jobs, large IPA, disk full, unreadable input, export collision, and retry after correction.
 - [ ] macOS 14 minimum-version launch and current macOS launch on Apple Silicon.
-- [ ] VoiceOver, keyboard-only workflow, minimum window size, light/dark preference, Reduce Transparency, Reduce Motion, and long file/error names. Verify macOS 26+ glass controls and earlier-macOS fallbacks.
+- [ ] VoiceOver, keyboard-only workflow, minimum window size, light/dark preference, Reduce Transparency, Reduce Motion, and long file/error names. Check navigation, export and cancellation controls, policy editing, and Stop Sharing at the minimum window size on each supported macOS version.
 - [ ] Extension policy checkboxes: exactly one selected on launch, session reset, restored jobs and before signing; selection cannot be cleared by clicking the active checkbox.
 
-Real Apple credentials and authorized IPA/device fixtures are necessary. Self-signed certificates and synthetic Mach-O fixtures establish individual mechanics, not device trust. Store sensitive qualification data outside this repository.
+Device tests require authorized archives, signing credentials and devices. Synthetic fixtures exercise individual operations. Store sensitive test data outside this repository.
 
 ## Local evaluation build
 
@@ -55,7 +67,7 @@ Both `check.sh` and `package.sh` use the same warning-as-error flags, avoiding a
 
 The build is not notarized and should not be presented as a production download. Gatekeeper may require explicit local approval if the artifact has quarantine metadata.
 
-Automatic HTTPS downloads its optional cloudflared helper on demand. When changing the pinned release in `CloudflaredInstaller`, verify official archive checksums and independently hash the extracted ARM64 executable; inspect its architecture and declared deployment target, and update sizes, third-party notices, and pins together. Keep the declared helper minimum and early compatibility diagnostic accurate: the current official helper requires macOS 15; LoadSide remains macOS 14-compatible. Do not patch binary load commands or downgrade to an unsupported helper to claim older-OS support. Test a fresh install and cached reuse, tunnel readiness, stop/cancel/quit, and real HTTPS catalog/manifest/IPA transfer. A helper or tunnel smoke test does not replace the Safari/device qualification gate.
+Automatic HTTPS downloads its optional cloudflared helper on demand. When changing the pinned release in `CloudflaredInstaller`, verify official archive checksums and independently hash the extracted ARM64 executable; inspect its architecture and declared deployment target, and update sizes, third-party notices, and pins together. Keep the declared helper minimum and early compatibility diagnostic accurate: the current official helper requires macOS 15; LoadSide remains macOS 14-compatible. Do not patch binary load commands or downgrade to an unsupported helper to claim older-OS support. Test a fresh install and cached reuse, tunnel readiness, stop/cancel/quit, and real HTTPS catalog/manifest/IPA transfer. Report tunnel readiness and Safari installation results separately.
 
 ### Generated output cleanup
 
@@ -65,7 +77,7 @@ Use `scripts/clean.sh --include-dist` only when intentionally removing all gener
 
 ## Production build
 
-Use a trusted Apple Silicon release Mac running a native ARM64 toolchain, a Developer ID Application identity already installed in its keychain, and a configured `notarytool` keychain profile. Do not put Apple passwords or private keys in CI YAML. Complete device qualification first.
+Use a trusted Apple Silicon release Mac running a native ARM64 toolchain, a Developer ID Application identity already installed in its keychain, and a configured `notarytool` keychain profile. Do not put Apple passwords or private keys in CI YAML. Build in a clean, full clone outside a personal home directory. Confirm that binaries and packaged resources contain no private paths or signing material.
 
 ```sh
 export LOADSIDE_SIGNING_IDENTITY='Developer ID Application: Your Organization (TEAMID)'
@@ -78,33 +90,39 @@ Production packaging always rebuilds the ARM64 app and CLI, signs the helper and
 
 ### GitHub candidate verification
 
-The manually dispatched **Verify release candidate** workflow runs on an ephemeral GitHub-hosted ARM64 Mac. Supply `device_qualification` as a qualification issue URL in this repository and `qualification_commit` as the full SHA of the selected ref. It checks the exact commit and URL format, runs the complete verification suite, and creates explicitly local evaluation ZIP and DMG artifacts with checksums and a candidate record. If run from a tag, that tag must match `VERSION`.
+The optional **Verify release candidate** workflow runs on an ephemeral GitHub-hosted ARM64 Mac. Supply the full SHA of the selected ref as `qualification_commit`. If available, pass a compatibility issue URL from this repository as `device_qualification`. The workflow checks the exact commit, tag and any supplied URL, runs the verification suite and builds local evaluation archives. For a tag, the name must equal `v<VERSION>`.
 
-The workflow validates the reference, not the issue contents. A maintainer must review the evidence and complete every applicable matrix item before production signing. Use the release qualification issue template to record sanitized results. The hosted workflow never receives signing credentials, notarizes, creates tags, or publishes a release.
+Review any linked evidence separately. The hosted candidate workflow has no signing credentials and cannot publish a release.
 
 Keep Developer ID and notarytool credentials on the trusted release Mac. Do not register a signing Mac as an unrestricted runner for this public repository: [GitHub warns that self-hosted runners can be persistently compromised by untrusted workflow code](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners). If signing is automated later, review runner isolation, restricted workflow access, ephemeral credentials, and protected environments before enabling it.
 
 ## Publish an experimental prerelease
 
-This path requires explicit maintainer authorization. It does not waive production qualification or change the production packaging gates.
+A maintainer must explicitly authorize this path. The production packaging checks still apply to every official release.
 
 1. Merge a reviewed pull request with passing `verify` checks into protected `main`. Confirm successful CI for the exact commit, a clean checkout, and complete Git history.
 2. Run `scripts/check.sh` and `scripts/package.sh --local --archive --dmg`. Verify both checksums, the extracted ZIP, and the read-only DMG contents. Confirm the embedded source commit and clean state. Preserve prior artifacts separately rather than overwriting them.
 3. Create an annotated `v<VERSION>` tag at that commit and push it without replacing existing tags. Upload both verified artifacts and their checksums to a draft release. Download them again and verify their checksums and usability before publishing.
-4. Use concise notes from `docs/releases/`. State Apple Silicon/macOS requirements, ad-hoc signing, missing notarization, and outstanding device/minimum-OS qualification. Link installation help and known limitations; keep detailed evidence in qualification records and build provenance.
+4. Follow the [release notes guidance](#release-notes). If macOS may block the prerelease, link to first-launch help. Document its ad-hoc signature, missing notarization and open tests in [status](STATUS.md).
 5. Publish as a **prerelease**, with **Set as latest release** disabled. Do not describe this build as production-qualified or notarized. Verify the public asset links and retain the exact artifacts.
 
 The `-local` filenames intentionally preserve the build classification. A public experimental download is not evidence that any production gate has passed.
 
 ## Publish a production release
 
-1. Merge reviewed commits to [Mxlted/LoadSide](https://github.com/Mxlted/LoadSide) and require a successful CI run for the exact release commit.
-2. Update this release checklist and `docs/STATUS.md` with evidence. Remove no blocker merely to meet a date.
-3. Create an annotated `v<VERSION>` tag after qualification; confirm it resolves to the qualified commit. Never move an existing published tag.
-4. Run production packaging from that clean, fully fetched commit. Create a draft GitHub release with the production DMG, ZIP, checksums, user-facing notes, compatibility limits, and qualification record. Start from the candidate notes in `docs/releases/`; keep prerelease versions marked as prereleases. Do not attach local CI artifacts.
-5. Download both draft artifacts and their checksums to a separate Mac. Verify each with `shasum -a 256 -c <artifact>.sha256`. Extract the ZIP, mount the DMG, install the app from each, confirm stapled tickets and Gatekeeper assessments, and repeat the primary workflow using authorized fixtures. Record the actual download hashes and results.
-6. Publish the reviewed release. Keep the previous release available for rollback and note any certificate/profile compatibility changes.
+1. Set a stable `MAJOR.MINOR.PATCH` version. Update the changelog, installation guide, notes in `docs/releases/` and [status](STATUS.md). Follow the [release notes guidance](#release-notes).
+2. Pass the required `verify` check, resolve conversations and squash merge through protected `main`. Confirm successful hosted CI for the exact merged SHA. Run `scripts/check.sh` on that commit in a clean, fully fetched checkout on the release Mac.
+3. Run the [production build](#production-build). Require Developer ID signatures, hardened runtime, timestamps, two Accepted submissions (app and DMG), valid stapled tickets and successful Gatekeeper checks. Launch the packaged app and test its bundled CLI. Keep the Apple records privately.
+4. Record SHA-256 hashes of the finished DMG and ZIP on the release Mac. Create a signed annotated `v<VERSION>` tag at that exact commit. Verify the remote tag resolves to it. Never replace a tag or publish a prerelease version as stable.
+5. Upload the two production archives and their matching checksum files to a draft GitHub release. Use the reviewed release notes. Download all four assets to a fresh directory. Run the following from the tagged checkout, supplying the original hashes from the release Mac.
 
-Do not publish an RC as stable or a local build as notarized. If signing logic regresses, withdraw the affected download and document which artifacts and workflows are impacted.
+```sh
+scripts/verify-downloads.sh /path/to/downloads "$DMG_SHA256" "$ZIP_SHA256"
+```
 
-Production signing follows [Apple’s notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution): Developer ID, hardened runtime, a secure timestamp, notarization, and a stapled ticket. Experimental downloads may be public with the disclosures above while production qualification remains incomplete.
+The verifier checks trusted hashes before opening either file. It extracts the ZIP, mounts the DMG read-only, compares the apps and verifies their signatures, tickets, Gatekeeper assessments, build records, ARM64 binaries and CLI.
+
+6. After the draft passes, publish as the latest stable release. Repeat the checks on fresh public downloads. Record the commit, CI run, verification results and test coverage in [status](STATUS.md). Retain the previous release for rollback. Investigate any failure immediately and withdraw affected downloads if necessary.
+7. For independent evidence, dispatch **Verify published downloads** on the exact tag with the original `dmg_sha256` and `zip_sha256` values. This read-only workflow downloads public files on a separate Apple Silicon Mac. Record the run separately from manual installation and device tests.
+
+Keep signing on the trusted release Mac. See [Apple’s notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
