@@ -29,6 +29,20 @@ expect_rejection() {
   fi
   [[ "$(cat "$QA_DIRECTORY/result.log")" == *"$expected"* ]] || { echo "FAIL: Missing expected packaging diagnostic: $expected" >&2; exit 1; }
 }
+# Reject substituted downloads and checksum paths before opening either archive.
+DOWNLOAD_CHECK="$PWD/scripts/verify-downloads.sh"
+TEST_DMG="LoadSide-$(cat VERSION)-macOS-arm64.dmg"
+EXPECTED_HASH="$(printf '%064d' 0)"
+expect_rejection 'Invalid trusted SHA-256' "$DOWNLOAD_CHECK" "$QA_DIRECTORY" invalid "$EXPECTED_HASH"
+printf 'untrusted bytes' > "$QA_DIRECTORY/$TEST_DMG"
+printf '%s  ../../other-file\n' "$EXPECTED_HASH" > "$QA_DIRECTORY/$TEST_DMG.sha256"
+expect_rejection 'Unexpected checksum file' "$DOWNLOAD_CHECK" "$QA_DIRECTORY" "$EXPECTED_HASH" "$EXPECTED_HASH"
+printf '%s  %s\n' "$EXPECTED_HASH" "$TEST_DMG" > "$QA_DIRECTORY/$TEST_DMG.sha256"
+expect_rejection 'Downloaded bytes differ' "$DOWNLOAD_CHECK" "$QA_DIRECTORY" "$EXPECTED_HASH" "$EXPECTED_HASH"
+mv "$QA_DIRECTORY/$TEST_DMG" "$QA_DIRECTORY/substitute"
+ln -s substitute "$QA_DIRECTORY/$TEST_DMG"
+expect_rejection 'Expected a regular file' "$DOWNLOAD_CHECK" "$QA_DIRECTORY" "$EXPECTED_HASH" "$EXPECTED_HASH"
+
 expect_rejection 'Set a Developer ID Application identity' env -u LOADSIDE_SIGNING_IDENTITY -u LOADSIDE_NOTARY_PROFILE "$PACKAGE_SCRIPT" --production
 expect_rejection 'Set the name of an existing notarytool keychain profile' env -u LOADSIDE_NOTARY_PROFILE LOADSIDE_SIGNING_IDENTITY=unused-test-identity "$PACKAGE_SCRIPT" --production
 expect_rejection 'Production mode does not accept local build options' "$PACKAGE_SCRIPT" --production --skip-build

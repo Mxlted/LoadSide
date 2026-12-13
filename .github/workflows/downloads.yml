@@ -1,0 +1,43 @@
+name: Verify published downloads
+on:
+  workflow_dispatch:
+    inputs:
+      dmg_sha256:
+        description: SHA-256 of the DMG from the release Mac
+        required: true
+        type: string
+      zip_sha256:
+        description: SHA-256 of the ZIP from the release Mac
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify-downloads:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify tagged downloads on a separate Mac
+        shell: bash
+        env:
+          DMG_SHA256: ${{ inputs.dmg_sha256 }}
+          ZIP_SHA256: ${{ inputs.zip_sha256 }}
+        run: |
+          set -euo pipefail
+          source scripts/build-support.sh
+          loadside_require_supported_host
+          VERSION="$(cat VERSION)"
+          loadside_validate_release_version "$VERSION"
+          [[ "$GITHUB_REF" == "refs/tags/v$VERSION" ]] || { echo 'Run this workflow on the exact release tag.' >&2; exit 1; }
+          downloads="$(mktemp -d "$RUNNER_TEMP/loadside.XXXXXXXX")"
+          for suffix in dmg dmg.sha256 zip zip.sha256; do
+            file="LoadSide-$VERSION-macOS-arm64.$suffix"
+            curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 4 --retry-all-errors --max-time 120 \
+              -o "$downloads/$file" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/$file"
+          done
+          sw_vers -productVersion
+          scripts/verify-downloads.sh "$downloads" "$DMG_SHA256" "$ZIP_SHA256"

@@ -34,7 +34,7 @@ See [signing policies](GETTING_STARTED.md#understand-the-signing-policies), [com
 - **Local catalog unreachable:** keep LoadSide open, check the Mac's firewall/local-network permission, and use the same network for local HTTP. Restarting sharing creates a new private link; old links expire.
 - **Custom HTTPS fails:** the device must trust the HTTPS certificate, and the reverse proxy must forward the complete token-prefixed path unchanged to the chosen local port.
 - **No install button:** local-only sharing and legacy exports without a recorded bundle version are download-only. HTTPS must be ready for OTA links.
-- **iOS rejects installation or an extension fails:** signature verification is not device qualification. Check certificate trust, expiry, profile/device eligibility, and entitlement/identifier compatibility. Installation and runtime behavior remain production qualification blockers until tested with authorized devices.
+- **iOS rejects installation or an extension fails:** signature verification is not device qualification. Check certificate trust, expiry, profile/device eligibility, and entitlement/identifier compatibility. See [compatibility coverage](STATUS.md#compatibility-coverage) for open device tests.
 
 [Sharing guide](SHARING.md) explains the privacy and availability differences between modes.
 

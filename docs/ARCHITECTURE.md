@@ -76,7 +76,7 @@ Load commands are edited with strict bounds checking. The engine does not move e
 
 Private job directories reduce accidental access and keep original inputs unchanged. Credential cleanup is guaranteed for normal completion/error/cancellation, but process kill, power loss, and filesystem failure remain operational risks. Do not interpret an in-memory Swift password string as securely zeroizable memory. The system keychain protects imported keys during use; the login keychain is not the identity destination.
 
-Offline checks do not determine whether Apple revoked a certificate or whether the target device is currently eligible. Real device installation and launch remain release qualification steps. Profile plist interpretation follows Apple's documented diagnostic structure, which Apple explicitly reserves the right to change; tests and compatibility notes must track those changes.
+Offline checks do not determine whether Apple revoked a certificate or whether the target device is currently eligible. Installation and launch require separate tests on authorized devices. Profile plist interpretation follows Apple's documented diagnostic structure, which Apple explicitly reserves the right to change; tests and compatibility notes must track those changes.
 
 ## Primary references
 

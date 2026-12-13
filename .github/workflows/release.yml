@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       device_qualification:
-        description: 'URL of the device qualification issue for this exact commit'
-        required: true
+        description: 'Optional compatibility issue URL for this exact commit'
+        required: false
         type: string
       qualification_commit:
-        description: 'Full commit SHA covered by the issue; must equal the selected ref commit'
+        description: 'Full commit SHA of the selected release candidate'
         required: true
         type: string
 permissions:
@@ -33,7 +33,7 @@ jobs:
           xcodebuild -version
           swift --version
           swift format --version
-      - name: Validate qualification reference and exact commit
+      - name: Validate exact commit and optional compatibility reference
         id: version
         shell: bash
         env:
@@ -41,10 +41,12 @@ jobs:
           QUALIFICATION_COMMIT: ${{ inputs.qualification_commit }}
         run: |
           [[ "$QUALIFICATION_COMMIT" =~ ^[0-9a-f]{40}$ && "$QUALIFICATION_COMMIT" == "$(git rev-parse HEAD)" ]] || { echo 'Qualification commit must exactly match the checked-out commit.'; exit 1; }
-          ISSUE_PREFIX="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/"
-          [[ "$QUALIFICATION_REFERENCE" == "$ISSUE_PREFIX"* ]] || { echo 'Qualification URL must point to an issue in this repository.'; exit 1; }
-          ISSUE_NUMBER="${QUALIFICATION_REFERENCE#"$ISSUE_PREFIX"}"
-          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo 'Qualification URL must end with a valid issue number.'; exit 1; }
+          if [[ -n "$QUALIFICATION_REFERENCE" ]]; then
+            ISSUE_PREFIX="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/"
+            [[ "$QUALIFICATION_REFERENCE" == "$ISSUE_PREFIX"* ]] || { echo 'Qualification URL must point to an issue in this repository.'; exit 1; }
+            ISSUE_NUMBER="${QUALIFICATION_REFERENCE#"$ISSUE_PREFIX"}"
+            [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo 'Qualification URL must end with a valid issue number.'; exit 1; }
+          fi
           source scripts/build-support.sh
           VERSION="$(cat VERSION)"
           loadside_validate_release_version "$VERSION"
@@ -52,7 +54,7 @@ jobs:
             [[ "$GITHUB_REF" == "refs/tags/v$VERSION" ]] || { echo 'Selected tag does not match VERSION.'; exit 1; }
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo 'Reference and commit validated. A maintainer must separately review the issue evidence before production signing.'
+          echo 'Commit validated. Review any linked compatibility results separately.'
       - name: Test, build and verify candidate
         run: scripts/check.sh
       - name: Package local evaluation downloads
@@ -63,9 +65,9 @@ jobs:
           QUALIFICATION_COMMIT: ${{ inputs.qualification_commit }}
         run: |
           {
-            printf 'Commit: %s\nQualification issue: %s\n' "$QUALIFICATION_COMMIT" "$QUALIFICATION_REFERENCE"
+            printf 'Commit: %s\nCompatibility issue: %s\n' "$QUALIFICATION_COMMIT" "$QUALIFICATION_REFERENCE"
             printf 'Artifact: local evaluation only; ad-hoc signed, not notarized.\n'
-            printf 'Issue content and device qualification require maintainer review.\n'
+            printf 'This job does not test device compatibility.\n'
           } > dist/candidate-verification.txt
           cat dist/candidate-verification.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
