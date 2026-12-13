@@ -26,3 +26,6 @@ test_materials/
 # Documentation tooling
 __pycache__/
 *.pyc
+
+# Local development instructions
+/[Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
