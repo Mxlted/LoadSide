@@ -148,6 +148,58 @@ final class WorkspaceModelTests: XCTestCase {
     }
 
     @MainActor
+    func testBatchImportRejectsAmbiguousFilesBeforeChangingTheSession() async throws {
+        let (model, root) = try await makeWorkspace()
+        let files = ["first.p12", "second.pfx", "a.ipa", "b.IPA", "library.dylib"].map { root.appendingPathComponent($0) }
+        for file in files { try Data("fixture".utf8).write(to: file) }
+        model.certificate = files[0]
+        model.password = "fixture"
+        XCTAssertFalse(model.accept([files[4], files[1], files[0]]))
+        XCTAssertFalse(model.accept([files[1], files[3], files[2]]))
+        XCTAssertNotNil(model.notice)
+        XCTAssertEqual(model.certificate, files[0])
+        XCTAssertEqual(model.password, "fixture")
+        XCTAssertNil(model.ipa)
+        XCTAssertTrue(model.injections.isEmpty)
+        XCTAssertFalse(model.isInspectingIPA)
+
+        model.notice = nil
+        model.jobMode = .injectOnly
+        XCTAssertFalse(model.accept([files[4], files[1]]))
+        XCTAssertEqual(model.jobMode, .injectOnly)
+        XCTAssertEqual(model.password, "fixture")
+        XCTAssertTrue(model.injections.isEmpty)
+        XCTAssertNotNil(model.notice)
+        model.notice = nil
+        model.jobMode = .sign
+        XCTAssertTrue(model.accept([files[1], files[1], files[4]]))
+        XCTAssertNil(model.notice)
+        XCTAssertEqual(model.certificate, files[1])
+        XCTAssertTrue(model.password.isEmpty)
+        XCTAssertEqual(model.injections, [files[4]])
+    }
+
+    @MainActor
+    func testSwitchingToOtherFilesClearsTheManagedIdentityAndSessionPassword() async throws {
+        let (model, root) = try await makeWorkspace()
+        model.applySavedSelection(
+            SavedSigningProfileSelection(
+                profile: SavedSigningProfile(
+                    id: UUID(), name: "Test", createdAt: Date(), profileCount: 1,
+                    remembersPassword: false, expiresAt: Date().addingTimeInterval(60)),
+                certificate: root.appendingPathComponent("managed.p12"),
+                provisioningProfiles: [root.appendingPathComponent("managed.mobileprovision")],
+                password: "fixture", passwordNotice: nil))
+        await model.waitForProfileInspections()
+        await model.selectSigningProfile(nil)
+        XCTAssertNil(model.selectedSigningProfileID)
+        XCTAssertNil(model.certificate)
+        XCTAssertTrue(model.password.isEmpty)
+        XCTAssertTrue(model.profiles.isEmpty)
+        XCTAssertTrue(model.profileInspections.isEmpty)
+    }
+
+    @MainActor
     func testInvalidIPAPreflightBlocksSigningAndUnsignedExportAndClearsOnRemoval() async throws {
         let (model, root) = try await makeWorkspace()
         let ipa = root.appendingPathComponent("invalid.ipa")

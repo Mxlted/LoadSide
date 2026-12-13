@@ -15,10 +15,17 @@ final class WorkspaceModel: ObservableObject {
     typealias ProfileInspector = @Sendable (URL) async throws -> ProvisioningProfile
 
     @Published var section: AppSection = .workspace
-    @Published var jobMode: JobMode = .sign
+    @Published var jobMode: JobMode = .sign {
+        didSet { if oldValue != jobMode, !isRunning { activeJobID = nil } }
+    }
     let localLibrary: LocalLibraryModel
     let disclosurePreferences: DisclosurePreferences
-    @Published var ipa: URL? { didSet { refreshIPAInspection() } }
+    @Published var ipa: URL? {
+        didSet {
+            if !isRunning { activeJobID = nil }
+            refreshIPAInspection()
+        }
+    }
     @Published var certificate: URL? {
         didSet {
             // A session password belongs to the selected identity. Never carry it
@@ -112,6 +119,13 @@ final class WorkspaceModel: ObservableObject {
 
     // MARK: - Input readiness
 
+    var inputsLocked: Bool { isRunning || isManagingSigningProfiles }
+
+    var suggestedExportName: String? {
+        guard let ipa else { return nil }
+        return ipa.deletingPathExtension().lastPathComponent + (jobMode == .sign ? "-signed.ipa" : "-injected-unsigned.ipa")
+    }
+
     var profilesReady: Bool {
         !profiles.isEmpty
             && profiles.allSatisfy { url in
@@ -120,7 +134,7 @@ final class WorkspaceModel: ObservableObject {
             }
     }
     var canSign: Bool {
-        guard ipa != nil, !isRunning, !isManagingSigningProfiles, !isInspectingIPA, ipaInspection != nil else { return false }
+        guard ipa != nil, !inputsLocked, !isInspectingIPA, ipaInspection != nil else { return false }
         if jobMode == .injectOnly { return !injections.isEmpty }
         return certificate != nil && profilesReady && identifierSuggestion != nil && unmatchedNestedAppIdentifiers.isEmpty
             && (removeExtensions || blockingExtensionIdentifiers.isEmpty)
@@ -148,7 +162,8 @@ final class WorkspaceModel: ObservableObject {
     var missingInputs: String {
         if ipa == nil { return "Add an IPA to begin" }
         if isInspectingIPA { return "Inspecting the application…" }
-        if ipaInspectionError != nil { return "Resolve the application inspection error" }
+        if ipaInspection == nil { return "Resolve the application inspection error" }
+        if isManagingSigningProfiles { return "Loading signing files…" }
         if jobMode == .injectOnly { return injections.isEmpty ? "Add a DEB, dylib, or framework" : "Ready to inject and export unsigned" }
         if certificate == nil { return "Add a signing certificate" }
         if profiles.isEmpty { return "Add a provisioning profile" }
@@ -159,8 +174,7 @@ final class WorkspaceModel: ObservableObject {
             return "Checking provisioning profiles…"
         }
         if !profilesReady { return "Resolve provisioning profile errors" }
-        if isManagingSigningProfiles { return "Loading signing files…" }
-        if identifierSuggestionError != nil { return "Resolve the bundle identifier plan" }
+        if identifierSuggestion == nil { return "Resolve the bundle identifier plan" }
         if !unmatchedNestedAppIdentifiers.isEmpty { return "Add matching profiles for nested apps" }
         if !removeExtensions && !blockingExtensionIdentifiers.isEmpty { return "Add matching profiles to keep app extensions" }
         if !removeExtensions && !compatibilityExtensionIdentifiers.isEmpty { return "Ready with experimental extension compatibility" }
@@ -356,7 +370,11 @@ final class WorkspaceModel: ObservableObject {
         do {
             let selection = try await savedProfileStore.select(id, loadPassword: false)
             guard savedSelectionToken == token else { return }
-            if let selection { applySavedSelection(selection) } else { selectedSigningProfileID = nil }
+            if let selection {
+                applySavedSelection(selection)
+            } else if id == nil {
+                clearSavedSelection()
+            }
         } catch {
             guard savedSelectionToken == token else { return }
             savedProfileNotice = error.localizedDescription
@@ -379,16 +397,19 @@ final class WorkspaceModel: ObservableObject {
         defer { isManagingSigningProfiles = false }
         do {
             try await savedProfileStore.delete(id)
-            if selectedSigningProfileID == id {
-                applyingSavedSelection = true
-                certificate = nil
-                profiles = []
-                password = ""
-                selectedSigningProfileID = nil
-                applyingSavedSelection = false
-            }
+            if selectedSigningProfileID == id { clearSavedSelection() }
             await loadSavedSigningProfiles()
         } catch { savedProfileNotice = error.localizedDescription }
+    }
+
+    private func clearSavedSelection() {
+        applyingSavedSelection = true
+        certificate = nil
+        profiles = []
+        password = ""
+        selectedSigningProfileID = nil
+        savedProfileNotice = nil
+        applyingSavedSelection = false
     }
 
     func applySavedSelection(_ selection: SavedSigningProfileSelection) {
@@ -453,10 +474,31 @@ final class WorkspaceModel: ObservableObject {
 
     @discardableResult
     func accept(_ urls: [URL], kind: InputKind? = nil) -> Bool {
-        guard !isRunning, !isManagingSigningProfiles else { return false }
+        guard !inputsLocked else { return false }
+        // A drop is one selection. Don't let Finder's file order silently
+        // decide which app or private identity wins.
+        let candidates = Set(
+            urls.filter { url in
+                url.isFileURL && (kind?.extensions.contains(url.pathExtension.lowercased()) ?? true)
+            })
+        for single in [InputKind.ipa, .certificate] {
+            if candidates.filter({ single.extensions.contains($0.pathExtension.lowercased()) }).count > 1 {
+                notice = "Choose one IPA and one certificate at most. You can add several profiles or libraries together."
+                return false
+            }
+        }
+        if jobMode == .injectOnly,
+            candidates.contains(where: {
+                (InputKind.certificate.extensions + InputKind.profile.extensions).contains($0.pathExtension.lowercased())
+            })
+        {
+            notice = "Inject only uses an IPA and libraries. Switch to Sign & export to add signing files."
+            return false
+        }
         var accepted = 0
         var rejected: [String] = []
-        for url in urls {
+        var seen = Set<URL>()
+        for url in urls where seen.insert(url).inserted {
             let ext = url.pathExtension.lowercased()
             guard url.isFileURL, FileManager.default.fileExists(atPath: url.path),
                 kind.map({ $0.extensions.contains(ext) }) ?? true
@@ -466,7 +508,8 @@ final class WorkspaceModel: ObservableObject {
             }
             switch ext {
             case "ipa": ipa = url
-            case "p12", "pfx": certificate = url
+            case "p12", "pfx":
+                certificate = url
             case "mobileprovision":
                 if !profiles.contains(url) { profiles.append(url) }
             case "deb", "dylib", "framework":
@@ -481,7 +524,9 @@ final class WorkspaceModel: ObservableObject {
             notice =
                 "Could not add \(rejected.joined(separator: ", ")). Choose an IPA, P12, provisioning profile, DEB, dylib, or framework."
         }
-        if accepted > 0 { section = .workspace }
+        if accepted > 0 {
+            section = .workspace
+        }
         return accepted > 0
     }
 
@@ -525,13 +570,12 @@ final class WorkspaceModel: ObservableObject {
     }
 
     private func presentExportPanel() {
-        guard canSign, let ipa else { return }
+        guard canSign, let suggestedExportName else { return }
         let panel = NSSavePanel()
         panel.title = jobMode == .sign ? "Export signed IPA" : "Export unsigned injected IPA"
         panel.prompt = jobMode == .sign ? "Sign & Export" : "Inject & Export"
         panel.allowedContentTypes = [UTType(filenameExtension: "ipa") ?? .data]
-        panel.nameFieldStringValue =
-            ipa.deletingPathExtension().lastPathComponent + (jobMode == .sign ? "-signed.ipa" : "-injected-unsigned.ipa")
+        panel.nameFieldStringValue = suggestedExportName
         panel.canCreateDirectories = true
         panel.message =
             jobMode == .sign
@@ -661,6 +705,8 @@ final class WorkspaceModel: ObservableObject {
 
     func reset() {
         guard !isRunning, !isManagingSigningProfiles else { return }
+        section = .workspace
+        savedProfileNotice = nil
         ipa = nil
         password = ""
         jobMode = .sign

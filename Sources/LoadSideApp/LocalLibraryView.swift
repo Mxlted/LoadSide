@@ -94,7 +94,7 @@ struct LocalLibraryView: View {
             ForEach(library.apps) { app in
                 Panel(padding: 16) {
                     HStack(alignment: .top, spacing: 12) {
-                        SymbolTile(symbol: "app.badge.checkmark", size: 40)
+                        ArchiveFileIcon()
                         VStack(alignment: .leading, spacing: 5) {
                             Text(app.displayName).font(.system(size: 15, weight: .semibold)).lineLimit(2).help(app.displayName)
                             Text(app.bundleIdentifier).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
@@ -125,7 +125,7 @@ struct LocalLibraryView: View {
         Panel(padding: 18) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    SymbolTile(symbol: "network", color: library.session == nil ? .secondary : Palette.success, size: 36)
+                    Image(systemName: "network").font(.title2)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Share your library").font(.headline)
                         Text(library.isChangingServer ? library.serverStatus : library.session == nil ? "Sharing is off" : "Sharing is on")

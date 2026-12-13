@@ -82,7 +82,7 @@ struct SigningProfilesView: View {
         Panel {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
-                    SymbolTile(symbol: "person.crop.rectangle", size: 40)
+                    Image(systemName: "person.crop.rectangle").font(.title)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(profile.name).font(.system(size: 16, weight: .semibold)).lineLimit(2).help(profile.name)
                         VStack(alignment: .leading, spacing: 4) {

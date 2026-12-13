@@ -29,7 +29,7 @@ struct ActivityView: View {
                         ForEach(model.history) { job in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(job.sourceName).font(.system(size: 14, weight: .medium)).lineLimit(2).truncationMode(.middle)
-                                StatusPill(status: job.status)
+                                JobStatusLabel(status: job.status)
                                 if job.jobMode == .injectOnly {
                                     Text("Inject only · Unsigned").font(.system(size: 11)).foregroundStyle(Palette.warning)
                                 }
@@ -72,7 +72,7 @@ struct JobDetailView: View {
                     Text(job.startedAt.formatted(date: .abbreviated, time: .standard)).font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                StatusPill(status: job.status)
+                JobStatusLabel(status: job.status)
             }
             resultActions
             if job.status == .completed, !outputExists {

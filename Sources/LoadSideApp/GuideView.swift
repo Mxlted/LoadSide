@@ -158,7 +158,7 @@ struct GuideView: View {
     private func helpSection(_ title: String, symbol: String, detail: String, entries: [(DisclosureID, String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                SymbolTile(symbol: symbol, size: 32)
+                Image(systemName: symbol).font(.title2)
                 SectionHeading(title: title, detail: detail)
             }
             Panel(padding: 16) {

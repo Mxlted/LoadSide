@@ -29,6 +29,38 @@ struct UIHostConfiguration {
 
 final class WorkspacePresentationTests: XCTestCase {
     @MainActor
+    func testEditingThePlanKeepsExportVisibleAndReflectsCurrentChanges() async throws {
+        let fixture = try await WorkspaceUIFixture()
+        defer { fixture.close() }
+        let host = AccessibilityHost(MainView(model: fixture.model, reserveTrafficLights: true), configuration: .minimumLight)
+        defer { host.close() }
+        for section in AppSection.allCases {
+            host.assertVisible(try await host.element(identifier: "navigation.\(section)"))
+        }
+        for mode in JobMode.allCases {
+            fixture.model.jobMode = mode
+            try await host.press(identifier: "plan.edit")
+            try await host.wait("Show the option editor") { host.contains(text: "Edit options") }
+            host.assertVisible(try await host.element(identifier: "export"))
+            fixture.model.displayName = "Fixture \(mode)"
+            fixture.model.removeExtensions = true
+            try await host.snapshot("fixture-edit-\(mode)-minimum-light")
+            try await host.press(identifier: "plan.edit")
+            try await host.wait("Review the current plan") {
+                host.contains(text: "Remove all") && host.contains(text: fixture.model.displayName)
+            }
+            host.assertVisible(try await host.element(identifier: "export"))
+            XCTAssertFalse(fixture.model.canSign)
+        }
+        fixture.model.section = .activity
+        try await host.press(identifier: "workspace.new")
+        try await host.wait("New session opens a new signing workspace") {
+            fixture.model.section == .workspace && fixture.model.jobMode == .sign && fixture.model.displayName.isEmpty
+                && !fixture.model.removeExtensions && host.find(identifier: "export") != nil
+        }
+    }
+
+    @MainActor
     func testNativeMinimumWindowKeepsNavigationAndDestinationsInsideItsContentArea() async throws {
         let fixture = try await WorkspaceUIFixture(unreadableProfile: true)
         defer { fixture.close() }
@@ -175,6 +207,7 @@ final class WorkspacePresentationTests: XCTestCase {
         defer { fixture.close() }
         let ipa = try makePresentationIPA(in: fixture.directory)
         XCTAssertTrue(fixture.model.accept([ipa], kind: .ipa))
+        XCTAssertEqual(fixture.model.suggestedExportName, ipa.deletingPathExtension().lastPathComponent + "-signed.ipa")
         let deadline = ContinuousClock.now + .seconds(5)
         while fixture.model.isInspectingIPA && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(fixture.model.ipaInspection?.bundleIdentifier, "com.example.presentation")
@@ -195,6 +228,10 @@ final class WorkspacePresentationTests: XCTestCase {
                 }
                 host.assertVisible(try await host.element(identifier: "export"))
                 XCTAssertEqual(fixture.model.canSign, mode == .injectOnly)
+                XCTAssertEqual(
+                    fixture.model.suggestedExportName,
+                    ipa.deletingPathExtension().lastPathComponent
+                        + (mode == .injectOnly ? "-injected-unsigned.ipa" : "-signed.ipa"))
                 try await host.snapshot("fixture-workspace-populated-\(mode)-\(configuration.name)")
             }
             fixture.model.section = .signingProfiles
