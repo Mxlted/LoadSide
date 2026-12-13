@@ -2,14 +2,24 @@
 
 [Install or build LoadSide](INSTALLATION.md) first. LoadSide signs already-decrypted apps; it does not decrypt App Store downloads or create Apple signing credentials.
 
+This guide follows the source build. The published 0.1.0-rc.3 prerelease places signing options directly in Workspace and uses the longer names **Signing Profiles** and **Local Library**.
+
 ## Sign and export
 
-1. Add the source `.ipa` in **Workspace** and select **Sign & export**. LoadSide inspects the app and lists its extensions.
-2. Select a saved signing profile, or import the `.p12` and `.mobileprovision` files. Enter the P12 password; empty passwords are supported. Save the combination for reuse from **Signing Profiles**. Remembering the password is optional and uses macOS Keychain. Saved files load without a password prompt; the remembered password is requested when you start signing.
-3. Review the signing plan. The default **Keep original** policy keeps the original bundle identifier in app metadata. When it differs from the profile, LoadSide uses one unambiguous exact profile identity in the signature and shows both IDs with a compatibility warning. **Automatic** can change the metadata ID to match the profile. An explicit override takes precedence and must match a supplied profile.
-4. Review extension signing. **Reuse main profile (experimental)** is selected by default; **Require matching profiles** disables that fallback. The two checkboxes are mutually exclusive and always retain one selection. Matching extension profiles always take priority. You may also explicitly remove extensions and their features. **Strict** omits and logs unauthorized known Apple-approval entitlements and rejects other unsupported capabilities. Choose **Compatible** to allow other capability removals too.
-5. Optionally add `.deb`, `.dylib`, or `.framework` inputs, choose a new export location, and sign. Review diagnostics if validation fails, correct the indicated input and retry.
-6. Reveal the verified IPA in Finder or open **Local Library**, which receives a private copy automatically. Activity retains result metadata and diagnostics locally; it never saves passwords or private key material.
+1. In **Workspace** (⌘1), select **Sign & export**. Open a decrypted `.ipa` with ⌘O or drop it on the left. You can drop one IPA, one P12 or PFX, multiple provisioning profiles and optional libraries together. A missing file, unsupported type, or second certificate or IPA leaves the workspace unchanged.
+2. Choose **Use saved profile** or add your certificate and `.mobileprovision` files. Enter the password if the certificate needs one. LoadSide checks the IPA and profiles and shows what is still needed above the export button.
+3. Review the **Export plan**. Choose **Edit** to change the signing policies. Open **App overrides** to set a display name or an explicit bundle identifier. Choose **Done** to see the updated plan. Check any ID mismatches and warnings before exporting.
+4. To add libraries, choose the **Injected libraries** area or drop supported `.deb`, `.dylib` or `.framework` files. Only use libraries you trust.
+5. Choose **Sign & Export** (⌘R) and a new output filename. Follow progress in Workspace or open **Activity** (⌘4). To stop, press Command-Period (⌘.) and wait for cleanup.
+6. Choose **Show in Finder** to reveal the verified export. **Library** (⌘3) keeps a private copy. If sharing is on, the link also gives access to new signed exports.
+
+## Reuse signing files
+
+In **Profiles** (⌘2), import or drop a P12 with its provisioning profiles. This replaces the current signing inputs and returns you to Workspace. Importing a certificate together with profiles in Workspace also replaces the profile set. Use **Replace** beside Certificate to change only the certificate, or **Add** beside Provisioning profiles to add more profiles.
+
+Choose **Save profile**, enter a name and confirm the password. Remembering a password in macOS Keychain is optional and off by default. LoadSide can restore a saved selection without reading the stored password until signing starts.
+
+**New Session** (⌘N) clears the selected IPA, injected libraries, session password and overrides. It restores signing defaults and keeps any selected saved profile. In the profile menu, choose **Use other files** to clear the selection and signing inputs. Deleting a saved profile in **Profiles** removes the managed copies and any remembered password. Your original files stay intact.
 
 ## Inject without signing files
 
@@ -21,6 +31,10 @@ dist/loadside inject --ipa /path/App.ipa --inject /path/Tweak.deb --output /path
 
 ## Understand the signing policies
 
+- **Keep original** is the default. **Automatic** can change the metadata ID to match the profile. An explicit ID takes precedence and must match a supplied profile.
+- **Reuse main profile (experimental)** is selected by default. Select **Require matching profiles** to disable that fallback. Removing extensions also removes their features.
+- **Strict** omits and logs unauthorized known Apple-approval entitlements and rejects other unsupported capabilities. **Compatible** also allows removal of other unsupported capabilities and records what changed.
+
 A certificate can sign different apps, but its provisioning profile still limits signing identities, entitlements and devices. Main-profile selection recognizes profiles for the app's actual nested bundles; ambiguous main profiles still require a clear selection. Automatic selection and explicit overrides require an authorized metadata bundle ID.
 
 **Keep original compatibility** separates app metadata from the identity authorized for signing. For example, an app may retain `com.example.original` while its signed `application-identifier` uses the profile's prefix and `com.example.signing`. This is an independently implemented version of the supplied-profile approach in [SignTools](https://github.com/SignTools/SignTools) and its [SignTools-CI builder](https://github.com/SignTools/SignTools-CI/blob/8790863e64148768be9e8320c361411580d52554/sign.py#L948-L977). The app does not rewrite a mismatched wildcard into an invented identity. It shows and records a main-app mismatch; installation and app-service behavior remain unverified.
@@ -29,4 +43,4 @@ A certificate can sign different apps, but its provisioning profile still limits
 
 ## After export
 
-Open **Activity** to inspect diagnostics or reveal output. To retry, return to **Workspace**, correct the input, and export to a new path. [Local Library sharing](SHARING.md) offers downloads and eligible OTA links. A locally verified signature does not establish installation or runtime compatibility on a device. See [compatibility](COMPATIBILITY.md) for the full limits.
+Search **Activity** by app, status or error code. Select an export to inspect the full event log, filter to warnings and errors, or reveal the output. To retry, return to **Workspace**, correct the input, and export to a new path. [Local Library sharing](SHARING.md) offers downloads and eligible OTA links. A locally verified signature does not establish installation or runtime compatibility on a device. See [compatibility](COMPATIBILITY.md) for the full limits.
