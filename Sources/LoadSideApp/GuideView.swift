@@ -168,7 +168,7 @@ struct HelpSection: Identifiable {
             entries: [
                 Entry(
                     .saveProfile, "Save an identity",
-                    "In Profiles, import or drop a P12 and provisioning files. Enter the password in Workspace and choose Save profile. LoadSide validates the files and keeps private copies on this Mac."
+                    "Drop a P12 and its provisioning files in Profiles to replace the current signing inputs. In Workspace, enter the password and choose Save profile. LoadSide validates the files and keeps private copies on this Mac."
                 ),
                 Entry(
                     .rememberPassword, "How are passwords stored?",

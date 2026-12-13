@@ -65,9 +65,9 @@ final class WorkspacePresentationTests: XCTestCase {
         let fixture = try await WorkspaceUIFixture(unreadableProfile: true)
         defer { fixture.close() }
         // Match the app's minimum frame and normal NSHostingView intrinsic sizing.
-        // This catches destination changes that grow or displace the native split.
+        // Check that changing destinations keeps the top bar inside the window.
         let host = AccessibilityHost(
-            MainView(model: fixture.model)
+            MainView(model: fixture.model, reserveTrafficLights: true)
                 .frame(minWidth: AppMetrics.minimumWindowSize.width, minHeight: AppMetrics.minimumWindowSize.height),
             configuration: .nativeMinimum)
         defer { host.close() }

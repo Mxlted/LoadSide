@@ -27,7 +27,7 @@ struct SigningProfilesView: View {
                 Button(action: model.chooseSigningFiles) {
                     Label("Import signing files…", systemImage: "plus")
                 }
-                .help("Add a certificate and profiles to the signing workspace")
+                .help("Importing a certificate here replaces the current signing files. Saved profiles stay intact.")
                 .disabled(model.inputsLocked)
             }
             .padding(.top, AppMetrics.pagePadding)

@@ -477,61 +477,64 @@ final class WorkspaceModel: ObservableObject {
 
     @discardableResult
     func accept(_ urls: [URL], kind: InputKind? = nil) -> Bool {
-        guard !inputsLocked else { return false }
-        // A drop is one selection. Don't let Finder's file order silently
-        // decide which app or private identity wins.
-        let candidates = Set(
-            urls.filter { url in
-                url.isFileURL && (kind?.extensions.contains(url.pathExtension.lowercased()) ?? true)
-            })
-        for single in [InputKind.ipa, .certificate] {
-            if candidates.filter({ single.extensions.contains($0.pathExtension.lowercased()) }).count > 1 {
-                notice = "Choose one IPA and one certificate at most. You can add several profiles or libraries together."
-                return false
-            }
-        }
-        if jobMode == .injectOnly, kind != .signingFiles,
-            candidates.contains(where: {
-                InputKind.signingFiles.extensions.contains($0.pathExtension.lowercased())
-            })
-        {
-            notice = "Inject only uses an IPA and libraries. Switch to Sign & export to add signing files."
-            return false
-        }
-        var accepted = 0
-        var rejected: [String] = []
+        guard !inputsLocked, !urls.isEmpty else { return false }
+        // Classify the entire drop before changing any inputs. Finder's order must
+        // never choose the app, identity or which profiles survive an import.
+        var archive: URL?
+        var identity: URL?
+        var incomingProfiles: [URL] = []
+        var libraries: [URL] = []
         var seen = Set<URL>()
         for url in urls where seen.insert(url).inserted {
             let ext = url.pathExtension.lowercased()
-            guard url.isFileURL, FileManager.default.fileExists(atPath: url.path),
-                kind.map({ $0.extensions.contains(ext) }) ?? true
+            var directory: ObjCBool = false
+            guard url.isFileURL, kind?.extensions.contains(ext) ?? true,
+                FileManager.default.fileExists(atPath: url.path, isDirectory: &directory),
+                directory.boolValue == (ext == "framework")
             else {
-                rejected.append(url.lastPathComponent)
-                continue
+                notice = "Could not add \(url.lastPathComponent). Check the file and try again. Your inputs are unchanged."
+                return false
             }
             switch ext {
-            case "ipa": ipa = url
+            case "ipa":
+                guard archive == nil else {
+                    notice = "Choose one IPA at a time. Your inputs are unchanged."
+                    return false
+                }
+                archive = url
             case "p12", "pfx":
-                certificate = url
-            case "mobileprovision":
-                if !profiles.contains(url) { profiles.append(url) }
-            case "deb", "dylib", "framework":
-                if !injections.contains(url) { injections.append(url) }
+                guard identity == nil else {
+                    notice = "Choose one certificate at a time. Your inputs are unchanged."
+                    return false
+                }
+                identity = url
+            case "mobileprovision": incomingProfiles.append(url)
+            case "deb", "dylib", "framework": libraries.append(url)
             default:
-                rejected.append(url.lastPathComponent)
-                continue
+                notice = "Unsupported file \(url.lastPathComponent). Choose an IPA, P12, provisioning profile, DEB, dylib or framework."
+                return false
             }
-            accepted += 1
         }
-        if !rejected.isEmpty {
-            notice =
-                "Could not add \(rejected.joined(separator: ", ")). Choose an IPA, P12, provisioning profile, DEB, dylib, or framework."
+        if jobMode == .injectOnly, kind != .signingFiles, identity != nil || !incomingProfiles.isEmpty {
+            notice = "Inject only uses an IPA and libraries. Switch to Sign & export to add signing files."
+            return false
         }
-        if accepted > 0 {
-            if kind == .signingFiles { jobMode = .sign }
-            section = .workspace
+
+        if let archive { ipa = archive }
+        if let identity { certificate = identity }
+        if identity != nil && (kind == .signingFiles || !incomingProfiles.isEmpty) {
+            // A complete identity import replaces the old profile set. The
+            // dedicated Replace button changes only the certificate.
+            profiles = incomingProfiles
+        } else {
+            let additions = incomingProfiles.filter { !profiles.contains($0) }
+            if !additions.isEmpty { profiles.append(contentsOf: additions) }
         }
-        return accepted > 0
+        let newLibraries = libraries.filter { !injections.contains($0) }
+        if !newLibraries.isEmpty { injections.append(contentsOf: newLibraries) }
+        if kind == .signingFiles { jobMode = .sign }
+        section = .workspace
+        return true
     }
 
     // MARK: - Export lifecycle

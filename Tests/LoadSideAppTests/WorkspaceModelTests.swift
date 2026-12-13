@@ -180,6 +180,55 @@ final class WorkspaceModelTests: XCTestCase {
     }
 
     @MainActor
+    func testFullSigningImportReplacesOldProfilesRegardlessOfFileOrder() async throws {
+        let (model, root) = try await makeWorkspace()
+        let old = root.appendingPathComponent("old.mobileprovision")
+        let certificate = root.appendingPathComponent("new.pfx")
+        let main = root.appendingPathComponent("main.mobileprovision")
+        let child = root.appendingPathComponent("child.mobileprovision")
+        for file in [old, certificate, main, child] { try Data("invalid fixture".utf8).write(to: file) }
+        for kind in [WorkspaceModel.InputKind.signingFiles, nil] {
+            model.certificate = root.appendingPathComponent("old.p12")
+            model.password = "fixture"
+            model.profiles = [old]
+            await model.waitForProfileInspections()
+            XCTAssertTrue(model.accept([child, certificate, main, child], kind: kind))
+            await model.waitForProfileInspections()
+            XCTAssertEqual(model.certificate, certificate)
+            XCTAssertTrue(model.password.isEmpty)
+            XCTAssertEqual(model.profiles, [child, main])
+            XCTAssertNil(model.profileInspections[old])
+            XCTAssertFalse(model.profilesReady)
+            XCTAssertTrue(model.accept([old], kind: .profile))
+            await model.waitForProfileInspections()
+            XCTAssertEqual(model.profiles, [child, main, old])
+        }
+    }
+
+    @MainActor
+    func testBrokenBatchDoesNotReplacePartOfTheWorkspace() async throws {
+        let (model, root) = try await makeWorkspace()
+        let original = root.appendingPathComponent("original.p12")
+        let replacement = root.appendingPathComponent("replacement.p12")
+        let folder = root.appendingPathComponent("folder.ipa")
+        let missing = root.appendingPathComponent("missing.mobileprovision")
+        let unsupported = root.appendingPathComponent("unexpected.txt")
+        for file in [original, replacement, unsupported] { try Data("fixture".utf8).write(to: file) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        model.certificate = original
+        model.password = "fixture"
+        for badFile in [missing, folder, unsupported] {
+            model.notice = nil
+            XCTAssertFalse(model.accept([replacement, badFile]))
+            XCTAssertNotNil(model.notice)
+            XCTAssertEqual(model.certificate, original)
+            XCTAssertEqual(model.password, "fixture")
+            XCTAssertNil(model.ipa)
+            XCTAssertTrue(model.profiles.isEmpty)
+        }
+    }
+
+    @MainActor
     func testSwitchingToOtherFilesClearsTheManagedIdentityAndSessionPassword() async throws {
         let (model, root) = try await makeWorkspace()
         model.applySavedSelection(

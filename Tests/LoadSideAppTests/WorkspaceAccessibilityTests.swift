@@ -287,8 +287,7 @@ final class AccessibilityHost {
         window.orderFront(nil)
     }
 
-    /// Optional test artifacts only. These capture hosted content, not the
-    /// WindowServer-composited glass or application window chrome.
+    /// These optional captures include hosted content and omit window chrome.
     func snapshot(_ name: String) async throws {
         view.layoutSubtreeIfNeeded()
         pumpRunLoop()
