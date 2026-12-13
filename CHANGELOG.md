@@ -4,13 +4,11 @@
 
 ## 0.1.0 (2026-12-13)
 
-First official Mac release. Both the DMG and ZIP include the redesigned app and bundled CLI. The app and DMG are signed with Developer ID, notarized by Apple and stapled for distribution.
+First stable release of the macOS app and CLI.
 
-- Review files, signing policies and the export plan together. Search saved profiles, exports, activity and help.
-- Verify both downloads against the tagged source, original checksums, signatures and notarization tickets.
-- Keep the signing engine, existing profile data and policy defaults from RC.4.
-
-See [installation](docs/INSTALLATION.md) and [compatibility coverage](docs/STATUS.md#compatibility-coverage) before signing for a device.
+- Review signing files, libraries and the export plan side by side.
+- Search profiles and past exports, filter logs and share your library by QR code.
+- Saved profiles, signing defaults and CLI options carry over from RC.4.
 
 ## 0.1.0-rc.4 (2026-12-13)
 
