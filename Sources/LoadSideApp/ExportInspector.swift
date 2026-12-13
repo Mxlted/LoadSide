@@ -195,6 +195,7 @@ struct ExportInspector: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 14) {
             Rule()
+            if signing { SharingNotice(library: model.localLibrary) }
             if model.isRunning {
                 Text("Keep LoadSide open until cleanup finishes.").helperText()
                 Button(action: model.cancel) {
@@ -268,6 +269,18 @@ private struct ExportReport: View {
                 Text("Re-enter the P12 password if needed before retrying.").helperText()
             }
             Rule()
+        }
+    }
+}
+
+private struct SharingNotice: View {
+    @ObservedObject var library: LocalLibraryModel
+
+    var body: some View {
+        if library.session != nil {
+            Label("Library sharing is on. New signed exports will be shared.", systemImage: "antenna.radiowaves.left.and.right")
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.warning)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

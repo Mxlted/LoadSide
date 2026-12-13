@@ -268,3 +268,29 @@ struct FullRowDisclosureStyle: DisclosureGroupStyle {
         }
     }
 }
+
+struct FilterField: View {
+    let prompt: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
+            TextField(prompt, text: $text).textFieldStyle(.plain).focused($focused).accessibilityLabel(prompt)
+                .onExitCommand { if text.isEmpty { focused = false } else { text = "" } }
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted)
+                }.buttonStyle(.plain).accessibilityLabel("Clear search")
+            }
+        }
+        .font(.system(size: 13)).frame(height: 31).padding(.horizontal, 10)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7).strokeBorder(focused ? Palette.accent : Palette.edge, lineWidth: focused ? 2 : 1)
+                .allowsHitTesting(false))
+    }
+}

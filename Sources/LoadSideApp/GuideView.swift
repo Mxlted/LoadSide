@@ -2,182 +2,247 @@ import SwiftUI
 
 struct GuideView: View {
     @ObservedObject var disclosures: DisclosurePreferences
+    @State private var search = ""
+
+    private var sections: [HelpSection] { HelpSection.matching(search) }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                HStack(alignment: .firstTextBaseline) {
-                    PageHeading(title: "LoadSide Help", detail: "Start with an app archive. Find guidance for each step below.")
-                    Spacer()
-                    Text("Version \(Bundle.main.infoDictionary?["LoadSideVersion"] as? String ?? "0.1.0-rc.3")")
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        ScrollViewReader { proxy in
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack {
+                        PageHeading(title: "LoadSide Help")
+                        Spacer()
+                        HelpDisclosureControls(disclosures: disclosures)
+                    }
+                    FilterField(prompt: "Search topics and answers", text: $search)
+                        .accessibilityIdentifier("help.search")
+                    if sections.isEmpty {
+                        EmptyState(
+                            symbol: "magnifyingglass", title: "No topics found",
+                            description: "Try a shorter term like “certificate” or “HTTPS”.",
+                            actionTitle: "Clear search", action: { search = "" })
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                ForEach(sections) { group in
+                                    section(group).id(group.id)
+                                }
+                            }.frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity)
+                        }.id(search)
+                    }
                 }
-                HelpDisclosureControls(disclosures: disclosures)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 365), spacing: 24, alignment: .top)], alignment: .leading, spacing: 28) {
-                    helpSection(
-                        "Signing an app", symbol: "signature", detail: "From your first archive to a verified export.",
-                        entries: [
-                            (
-                                .chooseIPA,
-                                "Choose the IPA",
-                                "Open or drop a decrypted app archive. LoadSide inspects its bundle identifier and extensions before signing. It does not remove FairPlay encryption."
-                            ),
-                            (
-                                .chooseIdentity,
-                                "Choose the identity",
-                                "Import a P12 with a usable private key and Apple signing certificate, enter its password, and add a mobileprovision that authorizes the app. Matching profiles are preferred for extensions; experimental main-profile reuse is selected by default when a matching extension profile is missing. Nested apps always need matching profiles."
-                            ),
-                            (
-                                .reviewPlan,
-                                "Review the plan",
-                                "Keep original is selected by default: LoadSide preserves the app’s bundle ID. If it differs from your profile, LoadSide can keep that ID in the app’s metadata while using one unambiguous exact profile identity in the signature. The plan shows both IDs and a compatibility warning. Automatic can change the app’s bundle ID to match the profile. An explicit bundle ID override takes precedence and must be authorized by a profile."
-                            ),
-                            (
-                                .signAndExport,
-                                "Sign and export",
-                                "Choose a new output location. LoadSide validates credentials and entitlements, signs nested code from the inside out, verifies the result, then writes the IPA. Original inputs remain unchanged."
-                            )
-                        ])
-                    helpSection(
-                        "Saving signing profiles", symbol: "person.crop.rectangle.stack",
-                        detail: "Set up your identity once, then reuse it.",
-                        entries: [
-                            (
-                                .saveProfile,
-                                "Save once, reuse later",
-                                "A saved signing profile groups a private copy of your P12 with its provisioning profiles. Give it a recognizable name, then choose it from the saved-profile menu when signing another app. Profiles are checked again when selected."
-                            ),
-                            (
-                                .rememberPassword,
-                                "Remembering passwords is optional",
-                                "Remember password is off by default. When enabled, only the P12 password is stored as a local Keychain password item. Signing identities use a separate temporary keychain for each export. Passwords never appear in job history or diagnostics."
-                            ),
-                            (
-                                .manageProfiles,
-                                "Manage saved profiles",
-                                "Use Signing Profiles to select, rename, or delete an identity. Deletion removes saved copies and the remembered password, preserves your original imported files, and clears the signing inputs when that profile was selected."
-                            )
-                        ])
-                    helpSection(
-                        "Identifiers and capabilities", symbol: "checkmark.seal",
-                        detail: "Understand profiles, policies, and compatibility.",
-                        entries: [
-                            (
-                                .bundleIdentity,
-                                "Bundle ID and signing identity",
-                                "The app’s metadata bundle ID and its signed application-identifier can differ in Keep original compatibility mode. LoadSide uses the profile’s authorized identity in signed entitlements while retaining the original metadata ID. This follows SignTools’ supplied-profile approach and does not authorize arbitrary capabilities. A mismatch can affect keychain access, app services and installation; device behavior is unverified. Preflight uses profile metadata, and the engine checks certificate membership during signing."
-                            ),
-                            (
-                                .keepExtensions,
-                                "Keep app extensions",
-                                "The extension-profile checkboxes select one policy at a time. Reuse main profile is selected by default; Require matching profiles gives every extension its own authorized identity. A matching wildcard profile can cover several bundles when it authorizes their capabilities. Add profiles using the identifiers in the signing plan. Extension removal is a separate, explicit choice and disables extension features. Nested apps always need matching profiles."
-                            ),
-                            (
-                                .strictPolicy,
-                                "Strict is the default",
-                                "Documented entitlements requiring Apple approval are omitted and logged when the profile does not authorize them, in either mode. This includes CarPlay, payment and identity services, alternative browsers, research APIs and other managed capabilities. Distribution-only approval exceptions do not apply to development profiles. Authorized claims are preserved. Strict stops for other unsupported capabilities; Compatible allows their removal too. Related features may no longer work. Unknown entitlements are not assumed to require approval."
-                            ),
-                            (
-                                .extensionCompatibility,
-                                "Experimental extension compatibility",
-                                "Reuse main profile retains unmatched extensions with their distinct bundle IDs but signs them using the main profile’s exact application-identifier. This default follows the compatibility approach used by SignTools. It only applies to extensions beneath the main app’s ID and prefers matching profiles whenever supplied. Shared signing identity may share keychain access and break file importing, app groups, or other features. Certificate membership, expiry, platforms, devices and entitlement checks still apply. Compatible entitlements is a separate explicit choice. Local signature verification does not prove installation or extension functionality."
-                            ),
-                            (
-                                .profileEligibility,
-                                "Profiles determine installation eligibility",
-                                "A profile controls certificate membership, app IDs, capabilities, devices, expiry, and distribution. App Store profiles cannot be used for direct installation. Offline validation does not check certificate revocation or prove that an app installs or launches."
-                            )
-                        ])
-                    helpSection(
-                        "Injecting libraries", symbol: "puzzlepiece.extension", detail: "Add supported code and choose how to export.",
-                        entries: [
-                            (
-                                .injectUnsigned,
-                                "Inject without a certificate",
-                                "Select Inject only in the workspace, choose a decrypted IPA, and add a DEB, dylib, or framework. No P12 or provisioning profile is needed. LoadSide patches a private copy, removes existing signatures, validates the injected code, and exports an unsigned IPA. Sign it with LoadSide or another signing tool before installing. Unsigned exports are not added to the signed app library."
-                            ),
-                            (
-                                .supportedInputs,
-                                "Supported inputs",
-                                "Add DEB packages, dylibs, or frameworks. DEBs are read as data; maintainer scripts are never executed. Supported libraries, frameworks, and resources are staged and load commands are updated. Sign & export also signs all injected code; Inject only leaves the export unsigned."
-                            ),
-                            (
-                                .debLayout,
-                                "DEB layout and filters",
-                                "MobileSubstrate entry-point filters must target the app. Rootful and /var/jb layouts are supported with usr/lib dependencies, Library/Frameworks content, and adjacent resource bundles. Runtime class filters and library-only DEBs require explicit supported library inputs."
-                            ),
-                            (
-                                .runtimeCompatibility,
-                                "Signing does not guarantee runtime compatibility",
-                                "A tweak may require a hooking framework, privileged APIs, or paths unavailable on an unmodified device. Supply compatible dependencies. Missing dependencies, incompatible architectures, and insufficient Mach-O header space produce a diagnostic error."
-                            )
-                        ])
-                    helpSection(
-                        "Local app library", symbol: "network", detail: "Keep signed exports together and share a link.",
-                        entries: [
-                            (
-                                .findExports,
-                                "Find signed exports",
-                                "Successfully signed apps are copied into Local Library automatically. Use the library menu to add previous completed signing exports from Activity. Show Folder opens the private library directory. Removing a library copy keeps the original exported IPA."
-                            ),
-                            (
-                                .shareNetwork,
-                                "Share on your network",
-                                "Open Local Library and choose Start Sharing. Automatic HTTPS creates a temporary internet-accessible link; Local downloads only restricts access to your network. Keep LoadSide open. Anyone with the link can download the library; share it only with trusted people. Stop Sharing invalidates the session’s links and closes the HTTPS connection."
-                            ),
-                            (
-                                .installationLinks,
-                                "Enable installation links",
-                                "Leave Automatic HTTPS selected, then Start Sharing. On first use, LoadSide downloads and verifies the official Cloudflare helper. It creates a temporary HTTPS address without an account or domain, following SignTools’ tunnel approach. App downloads pass through Cloudflare; signing credentials stay on your Mac. Scan the QR code and open the catalog in Safari, then tap Install on device. You can also select My HTTPS server for your own reverse proxy. Your device must be eligible under the app’s provisioning profile; local verification does not guarantee installation or launch."
-                            )
-                        ])
-                    helpSection(
-                        "Troubleshooting", symbol: "stethoscope", detail: "Recover from an error and inspect the evidence.",
-                        entries: [
-                            (
-                                .cancelRetry,
-                                "Cancel or retry",
-                                "Cancel stops the current operation and cleans temporary work. After a failure, correct the inputs, re-enter the password if needed, and export again. The output is written only after verification succeeds."
-                            ),
-                            (
-                                .inspectActivity,
-                                "Inspect Activity",
-                                "Each job records the engine’s events, any errors, and verified export details including a SHA-256 hash. Save Diagnostics exports the record. Reports can include paths, profile details, and certificate names; review them before sharing."
-                            ),
-                            (
-                                .installationRequirements,
-                                "Installation requirements",
-                                "Use Local Library with a trusted HTTPS address for browser install links, or install a signed IPA with another installation tool. Unsigned injected IPAs must be signed first. Apple ID provisioning, certificate renewal, and decryption are outside this workflow."
-                            )
-                        ])
-                }
-            }.padding(AppMetrics.pagePadding).frame(maxWidth: 1200, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(AppMetrics.pagePadding)
+                Rule(vertical: true)
+                ScrollView { index(proxy).padding(AppMetrics.pagePadding) }.frame(width: 300).background(Palette.paper)
+            }
         }
     }
 
-    private func helpSection(_ title: String, symbol: String, detail: String, entries: [(DisclosureID, String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: symbol).font(.title2)
-                SectionHeading(title: title, detail: detail)
+    private func section(_ group: HelpSection) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeading(title: group.title).padding(.bottom, 12)
+            Rule()
+            ForEach(group.entries) { entry in
+                DisclosureGroup(isExpanded: disclosures.binding(entry.id)) {
+                    Text(entry.answer).helperText().textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 18).padding(.bottom, 16)
+                } label: {
+                    Text(entry.title).font(.system(size: 14, weight: .medium))
+                }
+                .disclosureGroupStyle(FullRowDisclosureStyle(headerVerticalPadding: 12))
+                .accessibilityIdentifier(entry.id.rawValue)
+                Rule()
             }
-            Panel(padding: 16) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(entries.indices, id: \.self) { index in
-                        DisclosureGroup(entries[index].1, isExpanded: disclosures.binding(entries[index].0)) {
-                            Text(entries[index].2).font(.system(size: 13)).foregroundStyle(.secondary).lineSpacing(3)
-                                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(
-                                    .top, 9
-                                ).padding(.bottom, 12).textSelection(.enabled)
-                        }.font(.system(size: 13, weight: .medium))
-                            .disclosureGroupStyle(FullRowDisclosureStyle(headerVerticalPadding: 12))
-                            .accessibilityIdentifier(entries[index].0.rawValue)
-                        if index < entries.count - 1 { Divider() }
+        }
+    }
+
+    private func index(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 15) {
+            if !sections.isEmpty {
+                Text("Topics").smallLabel()
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(sections) { group in
+                        Button {
+                            proxy.scrollTo(group.id, anchor: .top)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: group.symbol).frame(width: 18).foregroundStyle(Palette.muted)
+                                Text(group.title)
+                                Spacer(minLength: 0)
+                            }
+                        }.buttonStyle(ActionStyle(kind: .quiet))
                     }
                 }
+                Rule().padding(.vertical, 5)
             }
-        }.frame(maxWidth: .infinity, alignment: .topLeading)
+            Text("Keyboard shortcuts").smallLabel()
+            shortcut("New session", keys: "⌘N")
+            shortcut("Open IPA", keys: "⌘O")
+            shortcut("Export", keys: "⌘R")
+            shortcut("Cancel export", keys: "⌘.")
+            shortcut("Switch sections", keys: "⌘1–4")
+            Rule().padding(.vertical, 5)
+            if let version = Bundle.main.infoDictionary?["LoadSideVersion"] as? String {
+                Text("LoadSide \(version)").helperText().textSelection(.enabled)
+            }
+        }
     }
+
+    private func shortcut(_ title: String, keys: String) -> some View {
+        HStack {
+            Text(title).font(.system(size: 13))
+            Spacer()
+            Text(keys).font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+struct HelpSection: Identifiable {
+    let title: String
+    let symbol: String
+    let entries: [Entry]
+    var id: String { title }
+
+    struct Entry: Identifiable {
+        let id: DisclosureID
+        let title: String
+        let answer: String
+
+        init(_ id: DisclosureID, _ title: String, _ answer: String) {
+            self.id = id
+            self.title = title
+            self.answer = answer
+        }
+    }
+
+    static func matching(_ query: String) -> [Self] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return all }
+        return all.compactMap { group in
+            if group.title.localizedCaseInsensitiveContains(term) { return group }
+            let matches = group.entries.filter {
+                $0.title.localizedCaseInsensitiveContains(term) || $0.answer.localizedCaseInsensitiveContains(term)
+            }
+            return matches.isEmpty ? nil : Self(title: group.title, symbol: group.symbol, entries: matches)
+        }
+    }
+
+    private static let all = [
+        Self(
+            title: "Sign an app", symbol: "signature",
+            entries: [
+                Entry(
+                    .chooseIPA, "Which IPA can I use?",
+                    "Use a decrypted IPA you’re authorized to modify. Drop it in Workspace or press ⌘O. LoadSide inspects its bundle ID and extensions. It can’t remove FairPlay encryption."
+                ),
+                Entry(
+                    .chooseIdentity, "What signing files do I need?",
+                    "Add an Apple signing certificate and private key in a P12 or PFX file. Enter its password, if any. Add a .mobileprovision for the app and matching profiles for extensions and nested apps. Drop the files together or choose a saved profile."
+                ),
+                Entry(
+                    .reviewPlan, "What should I review?",
+                    "Check Export plan for the output name, bundle ID, extensions and libraries. Choose Edit to change options. App overrides take priority over automatic choices. A warning means the app’s identity or capabilities may change."
+                ),
+                Entry(
+                    .signAndExport, "Where does my export go?",
+                    "Press ⌘R and choose a new path. LoadSide checks credentials and entitlements, signs nested code first and verifies local signatures before writing the IPA. Your source files stay unchanged."
+                )
+            ]),
+        Self(
+            title: "Signing profiles", symbol: "person.text.rectangle",
+            entries: [
+                Entry(
+                    .saveProfile, "Save an identity",
+                    "In Profiles, import or drop a P12 and provisioning files. Enter the password in Workspace and choose Save profile. LoadSide validates the files and keeps private copies on this Mac."
+                ),
+                Entry(
+                    .rememberPassword, "How are passwords stored?",
+                    "Remembering a password is optional and off by default. Only the password goes into macOS Keychain. LoadSide requests it when signing starts. Signing identities use a separate temporary keychain. Passwords stay out of history and diagnostics."
+                ),
+                Entry(
+                    .manageProfiles, "Use, rename or delete a profile",
+                    "Use Profile loads the saved files and checks them again. Choose Use other files in Workspace to clear the selection. In Profiles, use the actions menu to rename or delete. Deleting removes the managed copies and remembered password. Original files stay intact."
+                )
+            ]),
+        Self(
+            title: "IDs and capabilities", symbol: "checkmark.seal",
+            entries: [
+                Entry(
+                    .bundleIdentity, "Why do the bundle ID and signing ID differ?",
+                    "Keep original preserves the metadata ID. Without a match, one unambiguous exact profile identity can supply the signed application-identifier. A mismatch can affect Keychain access and services. Device behavior is unverified. Automatic may change metadata to match a profile. An explicit ID must be authorized."
+                ),
+                Entry(
+                    .keepExtensions, "Which extensions need a profile?",
+                    "Matching profiles always take priority. A matching wildcard may cover several bundles. Require matching profiles disables reuse. Nested apps always need matching profiles. Removing extensions loses features such as widgets and share actions."
+                ),
+                Entry(
+                    .extensionCompatibility, "How does experimental reuse work?",
+                    "By default, eligible unmatched child extensions keep their bundle IDs and use the main profile’s exact signing identity. They may share Keychain access and lose features such as app groups or file imports. Device behavior is unverified. Certificate, platform, device, validity and entitlement checks still apply."
+                ),
+                Entry(
+                    .strictPolicy, "Strict or Compatible entitlements?",
+                    "Both policies omit and log documented Apple-approval entitlements when unauthorized. Strict stops on other unsupported capabilities. Compatible allows their removal and logs each change. Push notifications or other features may stop working."
+                ),
+                Entry(
+                    .profileEligibility, "Can I install a locally verified app?",
+                    "Your profile must authorize the signing certificate, app, capabilities, distribution and device. App Store profiles don’t support direct installation. Offline checks cannot establish revocation status, installation or launch."
+                )
+            ]),
+        Self(
+            title: "Inject libraries", symbol: "puzzlepiece.extension",
+            entries: [
+                Entry(
+                    .injectUnsigned, "Export without a certificate",
+                    "Choose Inject only, add a decrypted IPA and one or more libraries, then export. The unsigned IPA has no embedded profiles or original signatures. Signature-only entitlements are lost. Sign before installation. Unsigned files stay out of Library."
+                ),
+                Entry(
+                    .supportedInputs, "Which files can I add?",
+                    "Add supported DEB packages, dylibs and frameworks. Sign & export also signs the injected code. LoadSide never runs DEB maintainer scripts. Only use libraries you trust."
+                ),
+                Entry(
+                    .debLayout, "DEB layouts and filters",
+                    "MobileSubstrate entry-point filters must target this app. Rootful and /var/jb layouts can include usr/lib dependencies, Library/Frameworks and adjacent resource bundles. Runtime class filters and library-only DEBs need explicit supported libraries."
+                ),
+                Entry(
+                    .runtimeCompatibility, "Why might an injection fail?",
+                    "Check for missing dependencies, incompatible architectures and insufficient Mach-O header space. A tweak that needs privileged APIs, a hooking framework or jailbreak paths may fail on a stock device even after signing."
+                )
+            ]),
+        Self(
+            title: "Library and sharing", symbol: "books.vertical",
+            entries: [
+                Entry(
+                    .findExports, "Find a signed export",
+                    "Library keeps private copies of signed exports. Show Folder reveals them. Add earlier completed exports from Activity using the library menu. Removing a copy preserves the original export."
+                ),
+                Entry(
+                    .shareNetwork, "Who can download my apps?",
+                    "Anyone with the sharing link can download the whole library, including new signed exports. Local downloads only uses unencrypted HTTP on your network. Stop Sharing or quit LoadSide to invalidate the links."
+                ),
+                Entry(
+                    .installationLinks, "Enable installation links",
+                    "Choose Automatic HTTPS on macOS 15 or later, then Start Sharing. LoadSide verifies a downloaded helper and routes library traffic through Cloudflare. The temporary link is internet-accessible. You can also use your own HTTPS proxy. Open the link in Safari on an eligible device and keep LoadSide open."
+                )
+            ]),
+        Self(
+            title: "Troubleshooting", symbol: "stethoscope",
+            entries: [
+                Entry(
+                    .cancelRetry, "Cancel or retry an export",
+                    "Press ⌘. to cancel and wait for cleanup. After a failure, correct the indicated input in Workspace, re-enter the P12 password if needed and choose a new output path."
+                ),
+                Entry(
+                    .inspectActivity, "Find an error or save diagnostics",
+                    "Search Activity by app name, status or error code. Filter the event log to warnings and errors. Save Diagnostics includes paths, profile details and certificate names. Review the report before sharing it."
+                ),
+                Entry(
+                    .installationRequirements, "Why can’t I install?",
+                    "Sign unsigned IPAs first. Check the certificate, device eligibility, expiry and HTTPS connection. LoadSide doesn’t provision Apple IDs, renew certificates or decrypt apps."
+                )
+            ])
+    ]
 }
 
 struct HelpDisclosureControls: View {

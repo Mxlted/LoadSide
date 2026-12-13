@@ -71,9 +71,8 @@ final class WorkspacePresentationTests: XCTestCase {
                 .frame(minWidth: AppMetrics.minimumWindowSize.width, minHeight: AppMetrics.minimumWindowSize.height),
             configuration: .nativeMinimum)
         defer { host.close() }
-        try await host.wait("Install the native workspace and toolbar") { host.find(identifier: "export") != nil }
-        // Initial toolbar installation can increase an NSHostingView window's
-        // height. Apply the exact test viewport after that native setup finishes.
+        try await host.wait("Install the native workspace and navigation") { host.find(identifier: "export") != nil }
+        // Apply the exact viewport once the native window has settled.
         try await host.resize(to: AppMetrics.minimumWindowSize)
         let destinations: [(AppSection, String?)] = [
             (.workspace, nil), (.signingProfiles, "Signing Profiles"), (.library, "Local Library"),
@@ -147,6 +146,9 @@ final class WorkspacePresentationTests: XCTestCase {
         fixture.model.section = .library
         let host = AccessibilityHost(MainView(model: fixture.model), configuration: .minimumLight)
         defer { host.close() }
+        let start = try await host.element(identifier: "library.start")
+        host.assertVisible(start)
+        XCTAssertFalse(start.isEnabled)
         let emptyHost = AccessibilityHost(LibraryEmptyState(model: fixture.model), configuration: .minimumLight)
         defer { emptyHost.close() }
         try await emptyHost.press(label: "Open Workspace", role: .button)
@@ -259,6 +261,10 @@ final class WorkspacePresentationTests: XCTestCase {
         let libraryHost = AccessibilityHost(MainView(model: fixture.model), configuration: .desktopDark)
         defer { libraryHost.close() }
         try await libraryHost.wait("Show the private fixture library") { libraryHost.contains(text: "Local Library") }
+        let start = try await libraryHost.element(identifier: "library.start")
+        libraryHost.assertVisible(start)
+        XCTAssertTrue(start.isEnabled)
+        XCTAssertFalse(fixture.model.localLibrary.needsShutdown)
         try await libraryHost.snapshot("fixture-library-populated-desktop-dark")
         XCTAssertEqual(try Data(contentsOf: ipa), source)
         fixture.model.ipa = nil

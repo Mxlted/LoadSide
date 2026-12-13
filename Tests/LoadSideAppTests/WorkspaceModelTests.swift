@@ -200,6 +200,48 @@ final class WorkspaceModelTests: XCTestCase {
     }
 
     @MainActor
+    func testProfileImportReturnsToSigningOnlyWithAcceptedSigningFiles() async throws {
+        let (model, root) = try await makeWorkspace()
+        let certificate = root.appendingPathComponent("identity.p12")
+        let profile = root.appendingPathComponent("fixture.mobileprovision")
+        let unexpected = root.appendingPathComponent("fixture.deb")
+        for input in [certificate, profile, unexpected] { try Data("invalid fixture".utf8).write(to: input) }
+        model.jobMode = .injectOnly
+        model.section = .signingProfiles
+        XCTAssertFalse(model.accept([unexpected], kind: .signingFiles))
+        XCTAssertEqual(model.jobMode, .injectOnly)
+        XCTAssertTrue(model.injections.isEmpty)
+        XCTAssertEqual(model.section, .signingProfiles)
+        model.notice = nil
+        XCTAssertTrue(model.accept([certificate, profile, profile], kind: .signingFiles))
+        await model.waitForProfileInspections()
+        XCTAssertNil(model.notice)
+        XCTAssertEqual(model.jobMode, .sign)
+        XCTAssertEqual(model.section, .workspace)
+        XCTAssertEqual(model.certificate, certificate)
+        XCTAssertEqual(model.profiles, [profile])
+        XCTAssertFalse(model.profilesReady)
+        XCTAssertFalse(model.canSaveSigningProfile)
+        XCTAssertFalse(model.canSign)
+        XCTAssertTrue(model.savedSigningProfiles.isEmpty)
+    }
+
+    @MainActor
+    func testEmptyLibraryCannotStartSharing() async throws {
+        let (model, _) = try await makeWorkspace()
+        let library = model.localLibrary
+        XCTAssertFalse(library.canStart)
+        for mode in LibrarySharingMode.supported {
+            library.sharingMode = mode
+            library.port = "invalid"
+            library.start()
+            XCTAssertFalse(library.needsShutdown)
+            XCTAssertNil(library.session)
+            XCTAssertNil(library.notice, "Starting an empty library should stop before validating connection settings")
+        }
+    }
+
+    @MainActor
     func testInvalidIPAPreflightBlocksSigningAndUnsignedExportAndClearsOnRemoval() async throws {
         let (model, root) = try await makeWorkspace()
         let ipa = root.appendingPathComponent("invalid.ipa")

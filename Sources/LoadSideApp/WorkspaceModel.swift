@@ -184,6 +184,7 @@ final class WorkspaceModel: ObservableObject {
 
     func chooseIPA() { selectFiles(kind: .ipa) }
     func chooseCertificate() { selectFiles(kind: .certificate) }
+    func chooseSigningFiles() { selectFiles(kind: .signingFiles) }
     func chooseProfiles() { selectFiles(kind: .profile) }
     func chooseInjections() { selectFiles(kind: .injection) }
 
@@ -334,14 +335,14 @@ final class WorkspaceModel: ObservableObject {
         } catch { savedProfileNotice = "Saved signing profiles could not be loaded: \(error.localizedDescription)" }
     }
 
-    func saveSigningProfile(name: String, rememberPassword: Bool = false) async {
+    func saveSigningProfile(name: String, rememberPassword: Bool = false, enteredPassword: String? = nil) async {
         guard canSaveSigningProfile, let certificate else { return }
         isManagingSigningProfiles = true
         savedProfileNotice = nil
         let token = UUID()
         savedSelectionToken = token
         let sourceProfiles = profiles
-        let suppliedPassword = password
+        let suppliedPassword = enteredPassword ?? password
         defer { isManagingSigningProfiles = false }
         do {
             let saved = try await savedProfileStore.save(
@@ -438,12 +439,13 @@ final class WorkspaceModel: ObservableObject {
     // MARK: - File selection
 
     enum InputKind {
-        case ipa, certificate, profile, injection
+        case ipa, certificate, profile, signingFiles, injection
         var extensions: [String] {
             switch self {
             case .ipa: ["ipa"]
             case .certificate: ["p12", "pfx"]
             case .profile: ["mobileprovision"]
+            case .signingFiles: InputKind.certificate.extensions + InputKind.profile.extensions
             case .injection: ["deb", "dylib", "framework"]
             }
         }
@@ -452,6 +454,7 @@ final class WorkspaceModel: ObservableObject {
             case .ipa: "Choose a decrypted IPA"
             case .certificate: "Choose a signing certificate"
             case .profile: "Choose provisioning profiles"
+            case .signingFiles: "Choose a P12 and provisioning profiles"
             case .injection: "Choose libraries or DEB packages"
             }
         }
@@ -462,7 +465,7 @@ final class WorkspaceModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.title = kind.title
         panel.prompt = "Add"
-        panel.allowsMultipleSelection = kind == .profile || kind == .injection
+        panel.allowsMultipleSelection = kind == .profile || kind == .injection || kind == .signingFiles
         panel.canChooseDirectories = kind == .injection
         panel.treatsFilePackagesAsDirectories = false
         panel.allowedContentTypes = kind.extensions.compactMap { UTType(filenameExtension: $0) }
@@ -487,9 +490,9 @@ final class WorkspaceModel: ObservableObject {
                 return false
             }
         }
-        if jobMode == .injectOnly,
+        if jobMode == .injectOnly, kind != .signingFiles,
             candidates.contains(where: {
-                (InputKind.certificate.extensions + InputKind.profile.extensions).contains($0.pathExtension.lowercased())
+                InputKind.signingFiles.extensions.contains($0.pathExtension.lowercased())
             })
         {
             notice = "Inject only uses an IPA and libraries. Switch to Sign & export to add signing files."
@@ -525,6 +528,7 @@ final class WorkspaceModel: ObservableObject {
                 "Could not add \(rejected.joined(separator: ", ")). Choose an IPA, P12, provisioning profile, DEB, dylib, or framework."
         }
         if accepted > 0 {
+            if kind == .signingFiles { jobMode = .sign }
             section = .workspace
         }
         return accepted > 0
