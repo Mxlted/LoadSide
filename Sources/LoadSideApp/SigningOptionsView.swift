@@ -13,7 +13,7 @@ struct SigningOptionsView: View {
                 Picker("Bundle identifier policy", selection: $model.identifierPolicy) {
                     Text("Keep original").tag(BundleIdentifierPolicy.preserve)
                     Text("Automatic").tag(BundleIdentifierPolicy.automatic)
-                }.pickerStyle(.segmented).labelsHidden()
+                }.pickerStyle(.segmented).labelsHidden().tint(Palette.selection)
                     .disabled(!model.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !model.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     InlineNotice(
@@ -45,7 +45,7 @@ struct SigningOptionsView: View {
                     Text(
                         model.identifierPolicy == .automatic
                             ? "Uses an unambiguous profile ID only if the original ID is not authorized."
-                            : "Keeps the app’s original bundle ID. When needed, the signature uses your profile’s exact app identity."
+                            : "Keeps the original ID. If needed, the signature uses one exact profile ID."
                     )
                     .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -55,11 +55,19 @@ struct SigningOptionsView: View {
                         Text(recovery).font(.system(size: 12)).foregroundStyle(Palette.muted)
                     }
                 }
-                if model.identifierSuggestion != nil {
-                    Text("Certificate authorization is verified when signing starts.")
-                        .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                }
             }
+            Rule()
+            DisclosureGroup("App overrides", isExpanded: $model.showAdvanced) {
+                VStack(alignment: .leading, spacing: 11) {
+                    TextField("Bundle ID (optional)", text: $model.bundleIdentifier).inputField().accessibilityLabel(
+                        "Explicit bundle identifier override")
+                    Text("An explicit ID overrides the selection above and must be authorized by a supplied profile.").font(
+                        .system(size: 12)
+                    ).foregroundStyle(Palette.muted)
+                    TextField("Display name (optional)", text: $model.displayName).inputField().accessibilityLabel(
+                        "App display name override")
+                }.padding(.top, 9)
+            }.font(.system(size: 13, weight: .medium))
             Rule()
             DisclosureGroup(isExpanded: disclosures.binding(.extensions)) {
                 extensionPlan.padding(.top, 11)
@@ -91,7 +99,7 @@ struct SigningOptionsView: View {
                     Picker("Entitlement policy", selection: $model.policy) {
                         Text("Strict").tag(EntitlementPolicy.strict)
                         Text("Compatible").tag(EntitlementPolicy.compatible)
-                    }.pickerStyle(.segmented).labelsHidden()
+                    }.pickerStyle(.segmented).labelsHidden().tint(Palette.selection)
                     Text(
                         model.policy == .strict
                             ? "Keeps authorized capabilities and stops when others cannot be preserved. Unapproved Apple-restricted entitlements are omitted and logged."
@@ -106,18 +114,7 @@ struct SigningOptionsView: View {
                     warning: model.policy == .compatible)
             }
             .font(.system(size: 13))
-            Rule()
-            DisclosureGroup("App overrides", isExpanded: $model.showAdvanced) {
-                VStack(alignment: .leading, spacing: 11) {
-                    TextField("Bundle ID (optional)", text: $model.bundleIdentifier).inputField().accessibilityLabel(
-                        "Explicit bundle identifier override")
-                    Text("An explicit ID overrides the selection above and must be authorized by a supplied profile.").font(
-                        .system(size: 12)
-                    ).foregroundStyle(Palette.muted)
-                    TextField("Display name (optional)", text: $model.displayName).inputField().accessibilityLabel(
-                        "App display name override")
-                }.padding(.top, 9)
-            }.font(.system(size: 13, weight: .medium))
+
         }
         .disabled(model.inputsLocked)
     }
@@ -134,13 +131,6 @@ struct SigningOptionsView: View {
     private var extensionPlan: some View {
         VStack(alignment: .leading, spacing: 11) {
             let count = model.ipaInspection?.extensionCount ?? 0
-            HStack {
-                Text("Extension profiles").font(.system(size: 13, weight: .medium))
-                Spacer()
-                if model.ipaInspection != nil {
-                    Text("\(count) found").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                }
-            }
             VStack(alignment: .leading, spacing: 11) {
                 extensionChoice(.reuseMain, title: "Reuse main profile (experimental)")
                 extensionChoice(.matching, title: "Require matching profiles")
@@ -148,7 +138,7 @@ struct SigningOptionsView: View {
             .disabled(model.removeExtensions)
             if !model.removeExtensions {
                 if model.extensionProfilePolicy == .reuseMain {
-                    Text("Uses matching profiles when available, then reuses the main profile for eligible extensions.")
+                    Text("Matching profiles take priority. Eligible extensions can reuse the main identity.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                     DisclosureGroup("Experimental compatibility", isExpanded: disclosures.binding(.compatibility)) {
                         VStack(alignment: .leading, spacing: 9) {
@@ -175,27 +165,31 @@ struct SigningOptionsView: View {
             }
             if count > 0 || model.removeExtensions {
                 Rule().padding(.vertical, 2)
-                Toggle("Remove app extensions", isOn: $model.removeExtensions).toggleStyle(.checkbox).font(.system(size: 13))
+                Toggle("Remove app extensions", isOn: $model.removeExtensions).toggleStyle(.checkbox).tint(Palette.selection).font(
+                    .system(size: 13))
                 if model.removeExtensions {
                     Text("The export will lose extension features such as widgets, share actions, and notification services.")
                         .font(.system(size: 12)).foregroundStyle(Palette.warning).fixedSize(horizontal: false, vertical: true)
                 }
-                DisclosureGroup("View extension identifiers", isExpanded: disclosures.binding(.extensionIdentifiers)) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(model.ipaInspection?.extensionBundleIdentifiers ?? [], id: \.self) { identifier in
-                            let effective = model.identifierSuggestion?.identifier(forOriginalBundleIdentifier: identifier) ?? identifier
-                            HStack(alignment: .top, spacing: 7) {
-                                if model.unmatchedExtensionIdentifiers.contains(effective) && !model.removeExtensions {
-                                    Image(systemName: "exclamationmark.circle").foregroundStyle(Palette.warning)
-                                        .help(
-                                            model.compatibilityExtensionIdentifiers.contains(effective)
-                                                ? "Will reuse the main profile’s identity" : "Needs a matching profile")
-                                }
-                                Text(effective).textSelection(.enabled)
-                            }.font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
-                        }
-                    }.padding(.top, 6).frame(maxWidth: .infinity, alignment: .leading)
-                }.font(.system(size: 12))
+                if count > 0 {
+                    DisclosureGroup("View extension identifiers", isExpanded: disclosures.binding(.extensionIdentifiers)) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(model.ipaInspection?.extensionBundleIdentifiers ?? [], id: \.self) { identifier in
+                                let effective =
+                                    model.identifierSuggestion?.identifier(forOriginalBundleIdentifier: identifier) ?? identifier
+                                HStack(alignment: .top, spacing: 7) {
+                                    if model.unmatchedExtensionIdentifiers.contains(effective) && !model.removeExtensions {
+                                        Image(systemName: "exclamationmark.circle").foregroundStyle(Palette.warning)
+                                            .help(
+                                                model.compatibilityExtensionIdentifiers.contains(effective)
+                                                    ? "Will reuse the main profile’s identity" : "Needs a matching profile")
+                                    }
+                                    Text(effective).textSelection(.enabled)
+                                }.font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+                            }
+                        }.padding(.top, 6).frame(maxWidth: .infinity, alignment: .leading)
+                    }.font(.system(size: 12))
+                }
             } else if model.ipaInspection != nil {
                 Text("This app has no extensions.").font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
@@ -216,7 +210,7 @@ struct SigningOptionsView: View {
                 set: { model.selectExtensionProfilePolicy(policy, isSelected: $0) }
             )
         )
-        .toggleStyle(.checkbox)
+        .toggleStyle(.checkbox).tint(Palette.selection)
         .font(.system(size: 13))
         .accessibilityIdentifier("extension-policy.\(policy.rawValue)")
         .accessibilityHint("Choose one extension profile policy. Selecting this option replaces the other selection.")

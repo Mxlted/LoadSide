@@ -4,6 +4,7 @@ struct GuideView: View {
     @ObservedObject var disclosures: DisclosurePreferences
     @State private var search = ""
 
+    private var searching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var sections: [HelpSection] { HelpSection.matching(search) }
 
     var body: some View {
@@ -13,7 +14,12 @@ struct GuideView: View {
                     HStack {
                         PageHeading(title: "LoadSide Help")
                         Spacer()
-                        HelpDisclosureControls(disclosures: disclosures)
+                        if searching {
+                            let count = sections.reduce(0) { $0 + $1.entries.count }
+                            Text("\(count) \(count == 1 ? "result" : "results")").smallLabel()
+                        } else {
+                            HelpDisclosureControls(disclosures: disclosures)
+                        }
                     }
                     FilterField(prompt: "Search topics and answers", text: $search)
                         .accessibilityIdentifier("help.search")
@@ -44,15 +50,22 @@ struct GuideView: View {
             SectionHeading(title: group.title).padding(.bottom, 12)
             Rule()
             ForEach(group.entries) { entry in
-                DisclosureGroup(isExpanded: disclosures.binding(entry.id)) {
-                    Text(entry.answer).helperText().textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 18).padding(.bottom, 16)
-                } label: {
-                    Text(entry.title).font(.system(size: 14, weight: .medium))
+                let title = Text(entry.title).font(.system(size: 14, weight: .medium))
+                let answer = Text(entry.answer).helperText().textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
+                if searching {
+                    // Searching never overwrites disclosure choices made while browsing.
+                    title.padding(.top, 14).padding(.bottom, 7).accessibilityAddTraits(.isHeader)
+                    answer
+                } else {
+                    DisclosureGroup(isExpanded: disclosures.binding(entry.id)) {
+                        answer.padding(.leading, 18)
+                    } label: {
+                        title
+                    }
+                    .disclosureGroupStyle(FullRowDisclosureStyle(headerVerticalPadding: 12))
+                    .accessibilityIdentifier(entry.id.rawValue)
                 }
-                .disclosureGroupStyle(FullRowDisclosureStyle(headerVerticalPadding: 12))
-                .accessibilityIdentifier(entry.id.rawValue)
                 Rule()
             }
         }

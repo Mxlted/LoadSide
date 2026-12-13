@@ -188,7 +188,7 @@ struct SaveSigningProfileSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Remember P12 password in Keychain", isOn: $rememberPassword).disabled(model.isManagingSigningProfiles).toggleStyle(
                     .checkbox
-                ).font(.system(size: 13))
+                ).tint(Palette.selection).font(.system(size: 13))
                 Text(
                     rememberPassword
                         ? "The current password will be stored as a local Keychain password item. The signing identity is never imported into your login keychain."

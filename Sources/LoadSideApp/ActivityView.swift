@@ -177,7 +177,7 @@ struct JobDetailView: View {
                 Text("\(events.count)").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
                 Spacer()
                 if !issues.isEmpty || issuesOnly {
-                    Toggle("Warnings and errors", isOn: $issuesOnly).toggleStyle(.checkbox)
+                    Toggle("Warnings and errors", isOn: $issuesOnly).toggleStyle(.checkbox).tint(Palette.selection)
                         .font(.system(size: 13)).accessibilityIdentifier("activity.issues")
                 }
             }

@@ -106,7 +106,7 @@ final class WorkspacePresentationTests: XCTestCase {
     func testExportAndNavigationRemainVisibleAcrossWindowAndAppearanceConfigurations() async throws {
         let fixture = try await WorkspaceUIFixture()
         defer { fixture.close() }
-        for configuration in [UIHostConfiguration.minimumLight, .desktopDark, .accessibleDark] {
+        for configuration in [UIHostConfiguration.standard, .minimumLight, .desktopDark, .accessibleDark] {
             fixture.model.section = .workspace
             let host = AccessibilityHost(MainView(model: fixture.model), configuration: configuration)
             defer { host.close() }

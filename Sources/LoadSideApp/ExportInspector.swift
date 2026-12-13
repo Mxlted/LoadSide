@@ -61,7 +61,7 @@ struct ExportInspector: View {
             VStack(alignment: .leading, spacing: 4) {
                 let name = model.suggestedExportName ?? (signing ? "Signed IPA" : "Unsigned IPA")
                 Text(name).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(name)
-                Text(signing ? "Local verification required" : "No signing files required")
+                Text(signing ? "LoadSide verifies a copy on this Mac" : "No signing files required")
                     .font(.system(size: 12)).foregroundStyle(signing ? Palette.muted : Palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -115,7 +115,9 @@ struct ExportInspector: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.system(size: 13)).padding(.vertical, 11)
-            .accessibilityElement(children: .combine)
+            .accessibilityRepresentation {
+                Text(title).accessibilityLabel(title).accessibilityValue(value)
+            }
             Rule()
         }
     }
@@ -185,7 +187,7 @@ struct ExportInspector: View {
             TextField("Keep original", text: $model.displayName).inputField().accessibilityLabel("App display name override")
             Text("The bundle ID stays unchanged.").helperText()
             Rule()
-            Toggle("Remove app extensions", isOn: $model.removeExtensions).toggleStyle(.checkbox)
+            Toggle("Remove app extensions", isOn: $model.removeExtensions).toggleStyle(.checkbox).tint(Palette.selection)
             if model.removeExtensions {
                 InlineNotice(message: "This removes widgets, share actions and other extension features.")
             }

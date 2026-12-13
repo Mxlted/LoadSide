@@ -37,7 +37,7 @@ struct WorkspaceView: View {
                 Picker("Workflow", selection: $model.jobMode) {
                     ForEach(JobMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 237)
+                .pickerStyle(.segmented).labelsHidden().tint(Palette.selection).frame(width: 237)
                 .accessibilityIdentifier("workspace.workflow")
                 .help("Inject only exports an unsigned IPA. Sign it before installation.")
             }

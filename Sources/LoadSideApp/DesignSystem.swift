@@ -5,7 +5,6 @@ enum AppMetrics {
     static let minimumWindowSize = CGSize(width: 940, height: 610)
     static let defaultWindowSize = CGSize(width: 1100, height: 740)
     static let pagePadding: CGFloat = 30
-    static let iconButtonSize: CGFloat = 30
 
     static func inspectorWidth(_ width: CGFloat) -> CGFloat {
         min(450, max(346, (width * 0.36).rounded()))
@@ -18,13 +17,14 @@ enum Palette {
     static let background = pair(0xFCFBF8, 0x1D1D1B)
     static let paper = pair(0xF3F1EB, 0x262623)
     static let surface = pair(0xFFFFFF, 0x302F2C)
-    static let field = pair(0xF6F4EF, 0x191917)
     static let ink = pair(0x252520, 0xF6F4EC)
     static let muted = pair(0x686760, 0xB9B7AE)
     static let separator = pair(0xDFDCD3, 0x41413A)
     static let edge = pair(0xC6C3B8, 0x605F56)
     static let pigment = Color(red: 0.97, green: 0.325, blue: 0.13)
     static let accent = pair(0xB8350B, 0xFF875C)
+    // AppKit draws white glyphs on selected segments and checkboxes in both appearances.
+    static let selection = pair(0xB8350B, 0xB83A12)
     static let onAccent = pair(0xFFFFFF, 0x271B15)
     static let warning = pair(0x8B5408, 0xF5C279)
     static let error = pair(0xAD2926, 0xFF8E85)
@@ -222,9 +222,7 @@ struct MetadataRow: View {
 
 extension View {
     func inputField() -> some View {
-        self.textFieldStyle(.plain).font(.system(size: 13)).padding(.horizontal, 10).padding(.vertical, 8)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.edge).allowsHitTesting(false))
+        self.textFieldStyle(.roundedBorder).controlSize(.large).font(.system(size: 13))
     }
 
     func helperText() -> some View {
