@@ -2,8 +2,6 @@
 
 [Install or build LoadSide](INSTALLATION.md) first. LoadSide signs already-decrypted apps; it does not decrypt App Store downloads or create Apple signing credentials.
 
-This guide follows the source build. The published 0.1.0-rc.3 prerelease places signing options directly in Workspace and uses the longer names **Signing Profiles** and **Local Library**.
-
 ## Sign and export
 
 1. In **Workspace** (⌘1), select **Sign & export**. Open a decrypted `.ipa` with ⌘O or drop it on the left. You can drop one IPA, one P12 or PFX, multiple provisioning profiles and optional libraries together. A missing file, unsupported type, or second certificate or IPA leaves the workspace unchanged.

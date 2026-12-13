@@ -4,9 +4,9 @@ LoadSide targets **macOS 14 or later on Apple Silicon**. Intel Macs and Rosetta 
 
 ## Download and install
 
-Get **0.1.0-rc.3** from [GitHub Releases](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.3). This experimental prerelease is **ad-hoc signed and not notarized**. Device installation/runtime and full macOS 14 qualification remain incomplete; see [verification status](STATUS.md).
+Get **0.1.0-rc.4** from [GitHub Releases](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4). This experimental prerelease is **ad-hoc signed and not notarized**. Device installation/runtime and full macOS 14 qualification remain incomplete; see [verification status](STATUS.md).
 
-1. Download `LoadSide-0.1.0-rc.3-macOS-arm64-local.dmg`.
+1. Download `LoadSide-0.1.0-rc.4-macOS-arm64-local.dmg`.
 2. Open the DMG and drag **LoadSide** onto **Applications**.
 3. Eject the disk image and open **LoadSide** from Applications.
 
@@ -21,7 +21,7 @@ macOS may block this prerelease because it has not been notarized. After checkin
 Download the matching `.sha256` asset into the same folder. In Terminal, change to that folder and run:
 
 ```sh
-shasum -a 256 -c LoadSide-0.1.0-rc.3-macOS-arm64-local.dmg.sha256
+shasum -a 256 -c LoadSide-0.1.0-rc.4-macOS-arm64-local.dmg.sha256
 ```
 
 The result should say `OK`. For the ZIP, use its `.zip.sha256` file instead. The CLI is bundled at `/Applications/LoadSide.app/Contents/Helpers/loadside`; run it with `--help` or follow the [CLI guide](CLI.md).

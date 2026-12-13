@@ -17,8 +17,6 @@ A native macOS app and CLI for signing decrypted IPAs with your own certificate 
 
 ![LoadSide in light appearance with the IPA drop area and signing files beside the export plan](docs/assets/workspace-light.png)
 
-*The screenshots show the redesigned workspace in this source tree. The published 0.1.0-rc.3 prerelease uses the earlier interface.*
-
 ## Your signing workspace
 
 Drop your IPA, certificate and profiles together. The export plan shows the suggested filename, bundle ID, extensions, entitlements policy and added libraries. LoadSide verifies the signed copy on your Mac before saving it. The originals stay untouched.
@@ -38,7 +36,7 @@ Drop your IPA, certificate and profiles together. The export plan shows the sugg
 
 ## Get LoadSide
 
-**[Download LoadSide 0.1.0-rc.3](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.3)** for **Apple Silicon and macOS 14+**.
+**[Download LoadSide 0.1.0-rc.4](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4)** for **Apple Silicon and macOS 14+**.
 
 Open the **DMG**, drag **LoadSide** to **Applications**, then launch it from there. A ZIP is also available, and both include the CLI. Automatic HTTPS requires macOS 15+.
 

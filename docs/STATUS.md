@@ -1,12 +1,12 @@
 # Delivery status
 
-**0.1.0-rc.3: experimental prerelease. Ad-hoc signed and not notarized.**
+**0.1.0-rc.4 is an experimental prerelease. It is ad-hoc signed and has not been notarized.**
 
-LoadSide targets native Apple Silicon on macOS 14+. Automatic HTTPS requires macOS 15+. The public source repository is [Mxlted/LoadSide](https://github.com/Mxlted/LoadSide); [prerelease downloads](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.3) are provided for evaluation. Production qualification remains gated on the evidence below.
+LoadSide targets native Apple Silicon on macOS 14+. Automatic HTTPS requires macOS 15+. The public source repository is [Mxlted/LoadSide](https://github.com/Mxlted/LoadSide); [prerelease downloads](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0-rc.4) are provided for evaluation. Production qualification remains gated on the evidence below.
 
-## Unreleased interface
+## RC.4 verification
 
-The source build uses the redesigned Workspace, Profiles, Library, Activity, Help, app icon and browser catalog. The [workspace captures](assets/README.md) show this build. The downloadable RC.3 artifacts retain the earlier interface.
+RC.4 introduces the redesigned Workspace, Profiles, Library, Activity, Help, app icon and browser catalog. See the [release notes](releases/0.1.0-rc.4.md) and [workspace captures](assets/README.md). RC.3 remains available with its earlier interface.
 
 On 2026-12-13, `scripts/check.sh` passed on native Apple Silicon with macOS 27.2.1, Swift 6.4.2 and SDK 27.2. All **206 tests** passed without skips (161 core, 9 CLI, 36 app). The check also covered formatting, documentation links, packaging guards, the optimized ARM64 build, deployment and SDK metadata, CLI smoke and error paths, and tracked-file hygiene.
 
