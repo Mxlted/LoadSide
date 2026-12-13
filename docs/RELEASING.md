@@ -2,6 +2,12 @@
 
 An official release distributes the Mac app and its bundled CLI. It requires a verified Developer ID build, Apple notarization and checked downloads. A local build can ship only as an explicitly authorized [experimental prerelease](#publish-an-experimental-prerelease).
 
+## Release notes
+
+Write the GitHub release body in `docs/releases/<version>.md`. For the first stable release or a major redesign, introduce the main workflows with a genuine app screenshot. For routine updates, use short bullets for changes that affect the app or CLI. Highlight breaking changes, migration steps, system requirements and known issues that affect use. Link to a relevant guide when readers need details. Resolve relative links against the release tag before publishing.
+
+Leave routine installation instructions in the [installation guide](INSTALLATION.md). Keep signing and notarization details, checksums, test counts, CI links and untested scenarios in [status](STATUS.md) and the release records. GitHub already lists the downloads.
+
 ## Automated gate
 
 Run `scripts/check.sh` on a clean checkout. CI is configured to run tests and CLI checks on an Apple Silicon macOS runner, then package an ARM64 local build. Workflows pin official GitHub Actions to commit hashes; Dependabot tracks updates. Confirm a successful run for the release commit in [GitHub Actions](https://github.com/Mxlted/LoadSide/actions); a local pass does not establish hosted-runner success. A green compile is not evidence of successful device installation. See [delivery status](STATUS.md) for current local test and credential-backed signing evidence.
@@ -14,7 +20,7 @@ Use the [production checklist](#publish-a-production-release) for each stable Ma
 
 ## Compatibility testing
 
-Track these cases separately from macOS distribution. Untested cases may stay open when shipping the Mac app. Disclose gaps in the release notes and [status](STATUS.md). Only claim support verified on a device or OS when that case has actually passed. A notarization ticket for LoadSide says nothing about an exported IPA.
+Record untested cases in [status](STATUS.md). They may remain open when shipping the Mac app. Mention a limitation in the release notes when it affects how people use that version. Claim device or OS verification only for cases that passed. A notarization ticket for LoadSide says nothing about an exported IPA.
 
 Use the compatibility issue template to record the exact commit, macOS and Xcode versions, applicable device model and OS, distribution type and observed results.
 
@@ -97,18 +103,18 @@ A maintainer must explicitly authorize this path. The production packaging check
 1. Merge a reviewed pull request with passing `verify` checks into protected `main`. Confirm successful CI for the exact commit, a clean checkout, and complete Git history.
 2. Run `scripts/check.sh` and `scripts/package.sh --local --archive --dmg`. Verify both checksums, the extracted ZIP, and the read-only DMG contents. Confirm the embedded source commit and clean state. Preserve prior artifacts separately rather than overwriting them.
 3. Create an annotated `v<VERSION>` tag at that commit and push it without replacing existing tags. Upload both verified artifacts and their checksums to a draft release. Download them again and verify their checksums and usability before publishing.
-4. Use concise notes from `docs/releases/`. State Apple Silicon/macOS requirements, ad-hoc signing, missing notarization, and outstanding device/minimum-OS qualification. Link installation help and known limitations; keep detailed evidence in qualification records and build provenance.
+4. Follow the [release notes guidance](#release-notes). If macOS may block the prerelease, link to first-launch help. Document its ad-hoc signature, missing notarization and open tests in [status](STATUS.md).
 5. Publish as a **prerelease**, with **Set as latest release** disabled. Do not describe this build as production-qualified or notarized. Verify the public asset links and retain the exact artifacts.
 
 The `-local` filenames intentionally preserve the build classification. A public experimental download is not evidence that any production gate has passed.
 
 ## Publish a production release
 
-1. Set a stable `MAJOR.MINOR.PATCH` version. Update the changelog, installation guide, notes in `docs/releases/` and [status](STATUS.md). Include known limitations and untested cases.
+1. Set a stable `MAJOR.MINOR.PATCH` version. Update the changelog, installation guide, notes in `docs/releases/` and [status](STATUS.md). Follow the [release notes guidance](#release-notes).
 2. Pass the required `verify` check, resolve conversations and squash merge through protected `main`. Confirm successful hosted CI for the exact merged SHA. Run `scripts/check.sh` on that commit in a clean, fully fetched checkout on the release Mac.
 3. Run the [production build](#production-build). Require Developer ID signatures, hardened runtime, timestamps, two Accepted submissions (app and DMG), valid stapled tickets and successful Gatekeeper checks. Launch the packaged app and test its bundled CLI. Keep the Apple records privately.
 4. Record SHA-256 hashes of the finished DMG and ZIP on the release Mac. Create a signed annotated `v<VERSION>` tag at that exact commit. Verify the remote tag resolves to it. Never replace a tag or publish a prerelease version as stable.
-5. Upload the two production archives and their matching checksum files to a draft GitHub release. Include the commit, CI run, verification results and compatibility limits. Download all four assets to a fresh directory. Run the following from the tagged checkout, supplying the original hashes from the release Mac.
+5. Upload the two production archives and their matching checksum files to a draft GitHub release. Use the reviewed release notes. Download all four assets to a fresh directory. Run the following from the tagged checkout, supplying the original hashes from the release Mac.
 
 ```sh
 scripts/verify-downloads.sh /path/to/downloads "$DMG_SHA256" "$ZIP_SHA256"
@@ -116,7 +122,7 @@ scripts/verify-downloads.sh /path/to/downloads "$DMG_SHA256" "$ZIP_SHA256"
 
 The verifier checks trusted hashes before opening either file. It extracts the ZIP, mounts the DMG read-only, compares the apps and verifies their signatures, tickets, Gatekeeper assessments, build records, ARM64 binaries and CLI.
 
-6. After the draft passes, publish as the latest stable release. Repeat the checks on fresh public downloads. Retain the previous release for rollback. Investigate any failure immediately and withdraw affected downloads if necessary.
+6. After the draft passes, publish as the latest stable release. Repeat the checks on fresh public downloads. Record the commit, CI run, verification results and test coverage in [status](STATUS.md). Retain the previous release for rollback. Investigate any failure immediately and withdraw affected downloads if necessary.
 7. For independent evidence, dispatch **Verify published downloads** on the exact tag with the original `dmg_sha256` and `zip_sha256` values. This read-only workflow downloads public files on a separate Apple Silicon Mac. Record the run separately from manual installation and device tests.
 
 Keep signing on the trusted release Mac. See [Apple’s notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).

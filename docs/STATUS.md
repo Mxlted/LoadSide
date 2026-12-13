@@ -4,11 +4,11 @@
 
 ## Mac release verification
 
-The [official release](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) records the source commit, CI run, Apple notarization results and SHA-256 files for the DMG and ZIP. Both contain the same app and CLI. Check `Contents/Resources/BuildInfo.txt` for the exact commit, build type and toolchain.
+[LoadSide 0.1.0](https://github.com/Mxlted/LoadSide/releases/tag/v0.1.0) shipped on 2026-12-13 as build 40 from [`b4a4f648`](https://github.com/Mxlted/LoadSide/commit/b4a4f648ae00a322331e54e5a51f19b7bc1dcc95). All 206 tests passed on the release Mac and [CI passed on the same commit](https://github.com/Mxlted/LoadSide/actions/runs/49077318494). The packaged app opened all five sections and reported the correct version on macOS 27.2.1.
 
-The [release checklist](RELEASING.md#publish-a-production-release) requires local and hosted checks on the merged commit, Developer ID signing and notarization on a trusted Mac, and verification of both draft downloads. The [public download workflow](https://github.com/Mxlted/LoadSide/actions/workflows/downloads.yml) repeats the checks on a separate Mac using hashes from the release machine.
+Apple accepted the Developer ID signed app and DMG with zero reported issues. Both passed stapled ticket validation and Gatekeeper assessment. The public DMG and ZIP matched the original SHA-256 hashes and passed the signature, ticket and CLI checks on macOS 27.2.1 and [a separate Mac running macOS 15.8.3](https://github.com/Mxlted/LoadSide/actions/runs/49077609092). See the [release checklist](RELEASING.md#publish-a-production-release) for the procedure.
 
-On 2026-12-13, a private production build of the RC.4 source passed Apple notarization for both app and DMG with zero issues. Both passed stapling and Gatekeeper. This rehearsal did not replace the public, ad-hoc RC.4 downloads. The stable version requires its own submissions.
+A private rehearsal on the RC.4 source also passed notarization, stapling and Gatekeeper on 2026-12-13. The public RC.4 downloads remain ad-hoc signed and unnotarized.
 
 ## RC.4 verification
 
