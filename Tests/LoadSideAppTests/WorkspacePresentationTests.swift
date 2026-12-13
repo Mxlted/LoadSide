@@ -29,19 +29,50 @@ struct UIHostConfiguration {
 
 final class WorkspacePresentationTests: XCTestCase {
     @MainActor
+    func testEditingThePlanKeepsExportVisibleAndReflectsCurrentChanges() async throws {
+        let fixture = try await WorkspaceUIFixture()
+        defer { fixture.close() }
+        let host = AccessibilityHost(MainView(model: fixture.model, reserveTrafficLights: true), configuration: .minimumLight)
+        defer { host.close() }
+        for section in AppSection.allCases {
+            host.assertVisible(try await host.element(identifier: "navigation.\(section)"))
+        }
+        for mode in JobMode.allCases {
+            fixture.model.jobMode = mode
+            try await host.press(identifier: "plan.edit")
+            try await host.wait("Show the option editor") { host.contains(text: "Edit options") }
+            host.assertVisible(try await host.element(identifier: "export"))
+            fixture.model.displayName = "Fixture \(mode)"
+            fixture.model.removeExtensions = true
+            try await host.snapshot("fixture-edit-\(mode)-minimum-light")
+            try await host.press(identifier: "plan.edit")
+            try await host.wait("Review the current plan") {
+                host.contains(text: "Remove all") && host.contains(text: fixture.model.displayName)
+            }
+            host.assertVisible(try await host.element(identifier: "export"))
+            XCTAssertFalse(fixture.model.canSign)
+        }
+        fixture.model.section = .activity
+        try await host.press(identifier: "workspace.new")
+        try await host.wait("New session opens a new signing workspace") {
+            fixture.model.section == .workspace && fixture.model.jobMode == .sign && fixture.model.displayName.isEmpty
+                && !fixture.model.removeExtensions && host.find(identifier: "export") != nil
+        }
+    }
+
+    @MainActor
     func testNativeMinimumWindowKeepsNavigationAndDestinationsInsideItsContentArea() async throws {
         let fixture = try await WorkspaceUIFixture(unreadableProfile: true)
         defer { fixture.close() }
         // Match the app's minimum frame and normal NSHostingView intrinsic sizing.
-        // This catches destination changes that grow or displace the native split.
+        // Check that changing destinations keeps the top bar inside the window.
         let host = AccessibilityHost(
-            MainView(model: fixture.model)
+            MainView(model: fixture.model, reserveTrafficLights: true)
                 .frame(minWidth: AppMetrics.minimumWindowSize.width, minHeight: AppMetrics.minimumWindowSize.height),
             configuration: .nativeMinimum)
         defer { host.close() }
-        try await host.wait("Install the native workspace and toolbar") { host.find(identifier: "export") != nil }
-        // Initial toolbar installation can increase an NSHostingView window's
-        // height. Apply the exact test viewport after that native setup finishes.
+        try await host.wait("Install the native workspace and navigation") { host.find(identifier: "export") != nil }
+        // Apply the exact viewport once the native window has settled.
         try await host.resize(to: AppMetrics.minimumWindowSize)
         let destinations: [(AppSection, String?)] = [
             (.workspace, nil), (.signingProfiles, "Signing Profiles"), (.library, "Local Library"),
@@ -75,7 +106,7 @@ final class WorkspacePresentationTests: XCTestCase {
     func testExportAndNavigationRemainVisibleAcrossWindowAndAppearanceConfigurations() async throws {
         let fixture = try await WorkspaceUIFixture()
         defer { fixture.close() }
-        for configuration in [UIHostConfiguration.minimumLight, .desktopDark, .accessibleDark] {
+        for configuration in [UIHostConfiguration.standard, .minimumLight, .desktopDark, .accessibleDark] {
             fixture.model.section = .workspace
             let host = AccessibilityHost(MainView(model: fixture.model), configuration: configuration)
             defer { host.close() }
@@ -115,6 +146,9 @@ final class WorkspacePresentationTests: XCTestCase {
         fixture.model.section = .library
         let host = AccessibilityHost(MainView(model: fixture.model), configuration: .minimumLight)
         defer { host.close() }
+        let start = try await host.element(identifier: "library.start")
+        host.assertVisible(start)
+        XCTAssertFalse(start.isEnabled)
         let emptyHost = AccessibilityHost(LibraryEmptyState(model: fixture.model), configuration: .minimumLight)
         defer { emptyHost.close() }
         try await emptyHost.press(label: "Open Workspace", role: .button)
@@ -175,6 +209,7 @@ final class WorkspacePresentationTests: XCTestCase {
         defer { fixture.close() }
         let ipa = try makePresentationIPA(in: fixture.directory)
         XCTAssertTrue(fixture.model.accept([ipa], kind: .ipa))
+        XCTAssertEqual(fixture.model.suggestedExportName, ipa.deletingPathExtension().lastPathComponent + "-signed.ipa")
         let deadline = ContinuousClock.now + .seconds(5)
         while fixture.model.isInspectingIPA && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(fixture.model.ipaInspection?.bundleIdentifier, "com.example.presentation")
@@ -195,6 +230,10 @@ final class WorkspacePresentationTests: XCTestCase {
                 }
                 host.assertVisible(try await host.element(identifier: "export"))
                 XCTAssertEqual(fixture.model.canSign, mode == .injectOnly)
+                XCTAssertEqual(
+                    fixture.model.suggestedExportName,
+                    ipa.deletingPathExtension().lastPathComponent
+                        + (mode == .injectOnly ? "-injected-unsigned.ipa" : "-signed.ipa"))
                 try await host.snapshot("fixture-workspace-populated-\(mode)-\(configuration.name)")
             }
             fixture.model.section = .signingProfiles
@@ -222,6 +261,10 @@ final class WorkspacePresentationTests: XCTestCase {
         let libraryHost = AccessibilityHost(MainView(model: fixture.model), configuration: .desktopDark)
         defer { libraryHost.close() }
         try await libraryHost.wait("Show the private fixture library") { libraryHost.contains(text: "Local Library") }
+        let start = try await libraryHost.element(identifier: "library.start")
+        libraryHost.assertVisible(start)
+        XCTAssertTrue(start.isEnabled)
+        XCTAssertFalse(fixture.model.localLibrary.needsShutdown)
         try await libraryHost.snapshot("fixture-library-populated-desktop-dark")
         XCTAssertEqual(try Data(contentsOf: ipa), source)
         fixture.model.ipa = nil

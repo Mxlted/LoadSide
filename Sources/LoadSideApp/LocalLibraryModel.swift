@@ -8,6 +8,10 @@ enum LibrarySharingMode: String, CaseIterable, Identifiable {
     case localDownloads = "Local downloads only"
     case customHTTPS = "My HTTPS server"
     var id: Self { self }
+    static var supported: [Self] {
+        if #available(macOS 15, *) { return allCases }
+        return [.localDownloads, .customHTTPS]
+    }
 }
 
 @MainActor
@@ -31,11 +35,12 @@ final class LocalLibraryModel: ObservableObject {
     private var startupTask: Task<Void, Never>?
     private var initialLoadTask: Task<Void, Never>?
     private var generation: UUID?
-    private var isStopping = false
+    private(set) var isStopping = false
     private var stopWaiters: [CheckedContinuation<Void, Never>] = []
     var needsShutdown: Bool { session != nil || isChangingServer }
 
     init(store: LocalAppLibrary = LocalAppLibrary(), installer: CloudflaredInstaller = CloudflaredInstaller()) {
+        if #unavailable(macOS 15) { sharingMode = .localDownloads }
         self.store = store
         self.installer = installer
         initialLoadTask = Task { await refresh() }
@@ -86,8 +91,10 @@ final class LocalLibraryModel: ObservableObject {
         } catch { notice = "The library copy could not be removed: \(error.localizedDescription)" }
     }
 
+    var canStart: Bool { !apps.isEmpty && !isUpdating && !needsShutdown }
+
     func start() {
-        guard !isChangingServer, session == nil else { return }
+        guard canStart else { return }
         guard let selectedPort = UInt16(port), selectedPort > 0 else {
             notice = "Choose a port between 1 and 65535."
             return

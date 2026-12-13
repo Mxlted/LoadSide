@@ -6,9 +6,9 @@ enum AppSection: String, CaseIterable, Identifiable {
     var id: Self { self }
     var symbol: String {
         switch self {
-        case .workspace: "signature"
-        case .library: "network"
-        case .signingProfiles: "person.crop.rectangle.stack"
+        case .workspace: "rectangle.split.2x1"
+        case .library: "books.vertical"
+        case .signingProfiles: "person.text.rectangle"
         case .activity: "clock.arrow.circlepath"
         case .guide: "questionmark.circle"
         }
@@ -22,7 +22,8 @@ struct LoadSideApp: App {
 
     var body: some Scene {
         WindowGroup("LoadSide") {
-            MainView(model: model)
+            MainView(model: model, reserveTrafficLights: true)
+                .ignoresSafeArea(.container, edges: .top)
                 .tint(Palette.accent)
                 .font(.system(size: 14))
                 .controlSize(.regular)
@@ -30,11 +31,11 @@ struct LoadSideApp: App {
                 .onOpenURL { model.accept([$0]) }
                 .onAppear { delegate.model = model }
         }
-        .windowToolbarStyle(.unified)
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: AppMetrics.defaultWindowSize.width, height: AppMetrics.defaultWindowSize.height)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open IPA…", action: model.chooseIPA).keyboardShortcut("o").disabled(model.isRunning)
+                Button("Open IPA…", action: model.chooseIPA).keyboardShortcut("o").disabled(model.inputsLocked)
                 Button("New Session", action: model.reset).keyboardShortcut("n").disabled(
                     model.isRunning || model.isManagingSigningProfiles)
             }
@@ -43,9 +44,10 @@ struct LoadSideApp: App {
                     .disabled(!model.canSign)
                 Button("Cancel Export", action: model.cancel).keyboardShortcut(".").disabled(!model.isRunning || model.isCancelling)
                 Divider()
-                Button("Import Certificate…", action: model.chooseCertificate).disabled(model.isRunning)
-                Button("Add Provisioning Profiles…", action: model.chooseProfiles).disabled(model.isRunning)
-                Button("Add Injection…", action: model.chooseInjections).disabled(model.isRunning)
+                Button("Import Certificate…", action: model.chooseCertificate).disabled(model.inputsLocked || model.jobMode == .injectOnly)
+                Button("Add Provisioning Profiles…", action: model.chooseProfiles).disabled(
+                    model.inputsLocked || model.jobMode == .injectOnly)
+                Button("Add Injection…", action: model.chooseInjections).disabled(model.inputsLocked)
                 Divider()
                 Button("Workspace") { model.section = .workspace }.keyboardShortcut("1")
                 Button("Signing Profiles") { model.section = .signingProfiles }.keyboardShortcut("2")
@@ -53,7 +55,7 @@ struct LoadSideApp: App {
                 Button("Activity") { model.section = .activity }.keyboardShortcut("4")
             }
             CommandGroup(replacing: .help) {
-                Button("LoadSide Help") { model.section = .guide }
+                Button("LoadSide Help") { model.section = .guide }.keyboardShortcut("?", modifiers: .command)
             }
         }
     }
@@ -87,50 +89,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct MainView: View {
     @ObservedObject var model: WorkspaceModel
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
-    @State private var sidebarSelection: AppSection?
-
-    init(model: WorkspaceModel) {
-        self.model = model
-        _sidebarSelection = State(initialValue: model.section)
-    }
-
-    private var title: String {
-        model.section == .workspace
-            ? (model.ipaInspection?.displayName ?? model.ipa?.deletingPathExtension().lastPathComponent ?? "Prepare an app")
-            : model.section.rawValue
-    }
+    var reserveTrafficLights = false
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 200, ideal: AppMetrics.sidebarWidth, max: 260)
-        } detail: {
-            // Keep destination ideal sizes from moving the native split view
-            // outside its viewport when the selected screen changes.
-            GeometryReader { detailGeometry in
-                ZStack(alignment: .topLeading) {
-                    switch model.section {
-                    case .workspace: WorkspaceView(model: model)
-                    case .signingProfiles: SigningProfilesView(model: model)
-                    case .library: LocalLibraryView(model: model)
-                    case .activity: ActivityView(model: model)
-                    case .guide: GuideView(disclosures: model.disclosurePreferences)
-                    }
-                }
-                .frame(width: detailGeometry.size.width, height: detailGeometry.size.height, alignment: .topLeading)
+        VStack(spacing: 0) {
+            NavigationBar(model: model, library: model.localLibrary)
+                .padding(.leading, reserveTrafficLights ? 82 : 24)
+                .padding(.trailing, 20)
+            Rule()
+            GeometryReader { viewport in
+                destination.frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
             }
-            .background(Palette.background)
-            .navigationTitle(title)
-            .toolbar { workspaceToolbar }
         }
-        .navigationSplitViewStyle(.balanced)
-        // Native List selection can be delivered while AppKit updates its rows.
-        // Commit model navigation from SwiftUI's change phase, not that callback.
-        .onChange(of: sidebarSelection) { _, section in
-            if let section, model.section != section { model.section = section }
-        }
-        .onChange(of: model.section) { _, section in sidebarSelection = section }
+        .background(Palette.background)
+        .foregroundStyle(Palette.ink)
+        .buttonStyle(ActionStyle())
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .alert("Unable to complete action", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("OK") { model.notice = nil }
@@ -139,64 +112,82 @@ struct MainView: View {
         }
     }
 
-    @ToolbarContentBuilder private var workspaceToolbar: some ToolbarContent {
-        if model.isRunning {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 9) {
-                    ProgressView().controlSize(.mini)
-                    Text(model.isCancelling ? "Cancelling…" : model.jobMode == .sign ? "Signing…" : "Injecting…").font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        ToolbarItem(placement: .automatic) {
-            Button {
-                model.reset()
-            } label: {
-                Label("New Session", systemImage: "doc.badge.plus")
-            }
-            .help("New session (⌘N)").accessibilityLabel("New session")
-            .disabled(model.isRunning || model.isManagingSigningProfiles)
+    @ViewBuilder private var destination: some View {
+        switch model.section {
+        case .workspace: WorkspaceView(model: model)
+        case .signingProfiles: SigningProfilesView(model: model)
+        case .library: LocalLibraryView(model: model)
+        case .activity: ActivityView(model: model)
+        case .guide: GuideView(disclosures: model.disclosurePreferences)
         }
     }
+}
 
-    private var sidebar: some View {
-        VStack(spacing: 0) {
-            List(selection: $sidebarSelection) {
-                ForEach(AppSection.allCases) { section in
-                    navigationRow(section)
-                }
+private struct NavigationBar: View {
+    @ObservedObject var model: WorkspaceModel
+    @ObservedObject var library: LocalLibraryModel
+    @State private var hovered: AppSection?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 8) {
+                ArchiveMark().frame(width: 27, height: 27)
+                Text("LoadSide").font(.system(size: 19, weight: .bold)).tracking(-0.7)
             }
-            .listStyle(.sidebar)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                item(.workspace, label: "Workspace")
+                item(.signingProfiles, label: "Profiles")
+                item(.library, label: library.session == nil ? "Library" : "Sharing")
+                item(.activity, label: "Activity")
+            }
+            Spacer(minLength: 0)
             HStack(spacing: 7) {
-                Image(systemName: "lock.shield").accessibilityHidden(true)
-                Text("Prepared on your Mac")
-                Spacer(minLength: 0)
+                Button(action: model.reset) {
+                    Label("New Session", systemImage: "plus")
+                }
+                .buttonStyle(ActionStyle(kind: .quiet))
+                .help("New session (⌘N)").accessibilityIdentifier("workspace.new")
+                .disabled(model.inputsLocked)
+                Rule(vertical: true).frame(height: 18)
+                item(.guide, label: "Help")
             }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(16)
         }
-        .navigationTitle("LoadSide")
+        .lineLimit(1).frame(height: 58)
     }
 
-    private func navigationRow(_ section: AppSection) -> some View {
-        NavigationLink(value: section) {
-            HStack(spacing: 10) {
-                Image(systemName: section.symbol).frame(width: 20)
-                    .foregroundStyle(.secondary)
-                Text(section.rawValue)
-                    .font(.system(size: 13, weight: model.section == section ? .semibold : .regular))
-                Spacer(minLength: 0)
-                if section == .activity, model.isRunning {
-                    ProgressView().controlSize(.mini).accessibilityLabel("Export in progress")
+    private func item(_ section: AppSection, label: String) -> some View {
+        let selected = model.section == section
+        let sharing = section == .library && library.session != nil
+        return Button {
+            model.section = section
+        } label: {
+            HStack(spacing: 7) {
+                if section == .activity && model.isRunning || section == .library && library.isChangingServer {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: sharing ? "antenna.radiowaves.left.and.right" : section.symbol)
+                        .font(.system(size: section == .guide ? 17 : 14, weight: .medium))
+                        .foregroundStyle(sharing ? Palette.success : selected ? Palette.accent : Palette.muted)
+                }
+                if section != .guide {
+                    Text(label).font(.system(size: 13, weight: .semibold))
                 }
             }
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(selected || hovered == section ? Palette.ink : Palette.muted)
+            .padding(.horizontal, 10).frame(height: 36)
+            .background(hovered == section ? Palette.ink.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .frame(height: 58)
+            .overlay(alignment: .bottom) {
+                if selected { Rectangle().fill(Palette.pigment).frame(height: 3) }
+            }
             .contentShape(Rectangle())
         }
-        .tag(section)
+        .buttonStyle(.plain)
+        .onHover { hovering in hovered = hovering ? section : nil }
+        .help(section.rawValue)
+        .accessibilityLabel(sharing ? "Local Library, sharing is on" : section.rawValue)
         .accessibilityIdentifier("navigation.\(section)")
-        .accessibilityAddTraits(model.section == section ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

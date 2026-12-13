@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.1.0-rc.4 (2026-12-13)
+
+Experimental prerelease for Apple Silicon. The app is ad-hoc signed and has not been notarized.
+
+- Redesign the Mac app and icon. Drop files together, review a live export plan and edit policies without losing sight of the export action. Missing files or ambiguous selections leave the workspace unchanged.
+- Search Profiles, Library, Activity and Help. Filter event logs to warnings and errors, and review signing files before saving a profile.
+- Show when sharing is active and what it includes. Adapt the browser catalog for phone screens and offer only supported sharing modes on macOS 14.
+
+See the [verification record](docs/STATUS.md#rc4-verification) for coverage and remaining qualification.
+
 ## 0.1.0-rc.3 (2026-10-13)
 
 First public experimental prerelease, ad-hoc signed and not notarized. Production qualification remains incomplete. It targets Apple Silicon only; historical RC.1/RC.2 universal artifacts do not indicate current Intel support.

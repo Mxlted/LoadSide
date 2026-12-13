@@ -30,7 +30,7 @@ Record the exact commit, macOS version, Xcode version, device model/OS, distribu
 - [ ] Cancellation during extraction, signing, and export: no final partial file, private keychain removed, original inputs unchanged.
 - [ ] Repeated jobs, large IPA, disk full, unreadable input, export collision, and retry after correction.
 - [ ] macOS 14 minimum-version launch and current macOS launch on Apple Silicon.
-- [ ] VoiceOver, keyboard-only workflow, minimum window size, light/dark preference, Reduce Transparency, Reduce Motion, and long file/error names. Verify macOS 26+ glass controls and earlier-macOS fallbacks.
+- [ ] VoiceOver, keyboard-only workflow, minimum window size, light/dark preference, Reduce Transparency, Reduce Motion, and long file/error names. Check navigation, export and cancellation controls, policy editing, and Stop Sharing at the minimum window size on each supported macOS version.
 - [ ] Extension policy checkboxes: exactly one selected on launch, session reset, restored jobs and before signing; selection cannot be cleared by clicking the active checkbox.
 
 Real Apple credentials and authorized IPA/device fixtures are necessary. Self-signed certificates and synthetic Mach-O fixtures establish individual mechanics, not device trust. Store sensitive qualification data outside this repository.

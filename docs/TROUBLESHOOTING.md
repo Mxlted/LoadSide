@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with the specific diagnostic in **Activity** or the CLI's stderr. Correct the indicated input and retry with a new output path. Reports may contain paths, bundle identifiers, and certificate names; review and redact them before attaching to an issue. Never attach a P12, password, provisioning profile, or private IPA.
+For an export failure, search **Activity** by app, status or error code. Filter the event log to warnings and errors, or read the CLI's stderr. Correct the indicated input and retry with a new output path. Reports may contain paths, bundle identifiers and certificate names. Review and redact them before attaching to an issue. Never attach a P12, password, provisioning profile, or private IPA.
 
 ## Build and launch
 
@@ -13,9 +13,11 @@ Start with the specific diagnostic in **Activity** or the CLI's stderr. Correct 
 
 | Symptom | What to check |
 | --- | --- |
+| Drop leaves the workspace unchanged | Drop one IPA and one certificate at most. Remove missing or unsupported files. In Inject only, leave signing credentials out of the selection. |
+| Export is disabled | Check the message above the export button. Resolve errors beside the input files and in the export plan. Inject only needs an IPA and at least one library. |
 | P12 import fails | Confirm the password and that the P12 includes the private key. An empty password is supported. Changing identity requires entering its password again. |
 | Profile rejected | Use an unexpired Apple-signed profile containing the selected certificate and appropriate platform/distribution/device authorization. Offline checks cannot confirm current revocation. |
-| App identifier mismatch | Review the signing plan. Keep original can retain metadata IDs using one exact profile identity, with unverified device behavior. Automatic or an explicit override changes metadata only to an authorized ID. |
+| App identifier mismatch | Review **Export plan** and choose **Edit** to check **App overrides**. Keep original can retain metadata IDs using one exact profile identity, with unverified device behavior. Automatic or an explicit override changes metadata only to an authorized ID. |
 | Missing extension profiles | Supply matching profiles, explicitly remove extensions, or evaluate the default experimental reuse policy with its documented limits. Companion apps still require their own matching profile. |
 | Entitlement rejected | Strict is the default. Known unauthorized Apple-approval entitlements are omitted visibly in either policy. Compatible can remove other unsupported capabilities, which may break features. |
 | Encrypted Mach-O | Obtain a legitimately decrypted input. LoadSide does not decrypt apps. |

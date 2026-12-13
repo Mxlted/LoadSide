@@ -4,7 +4,7 @@ import LoadSideCore
 
 @main
 struct LoadSideCLI {
-    static let version = "0.1.0-rc.3"
+    static let version = "0.1.0-rc.4"
 
     static func main() async {
         do {

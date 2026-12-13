@@ -2,7 +2,7 @@
 
 Sign decrypted iOS apps locally on your Apple Silicon Mac using your own certificate and provisioning profiles.
 
-Open LoadSide, choose an already decrypted IPA, import your PKCS#12 identity and provisioning profiles, review the signing options, and export to a new filename. LoadSide does not decrypt applications. A valid local signature does not guarantee installation or runtime behavior on an iOS device.
+In Workspace, drop your decrypted IPA, PKCS#12 identity and provisioning profiles together. Review the export plan and choose Edit to change options. Press ⌘R and choose a new output filename. Open Activity for diagnostics or Library for signed copies. LoadSide does not decrypt applications. A valid local signature does not guarantee installation or runtime behavior on an iOS device.
 
 - [Getting started](https://github.com/Mxlted/LoadSide/blob/main/docs/GETTING_STARTED.md)
 - [Local Library and sharing](https://github.com/Mxlted/LoadSide/blob/main/docs/SHARING.md)

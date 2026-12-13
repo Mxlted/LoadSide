@@ -126,19 +126,104 @@ enum LocalHTTP {
     }
     static func page(_ apps: [LocalAppRecord], session: LocalAppServerSession) -> String {
         let rows = apps.map { app in
-            let installation =
-                session.installURL(for: app).map { "<a class=install href=\"\(escape($0.absoluteString))\">Install on device</a>" }
-                ?? "<span class=muted>\(app.supportsInstallation ? "Install requires HTTPS setup" : "Download only · bundle version unavailable")</span>"
+            let name = escape(app.displayName)
+            let version = app.bundleVersion.map { "Build " + escape($0) } ?? "Build unavailable"
+            let size = escape(ByteCountFormatter.string(fromByteCount: app.byteCount, countStyle: .file))
+            let download = escape(session.downloadURL(for: app).absoluteString)
+            let install: String
+            if let link = session.installURL(for: app) {
+                install = """
+                    <a class="install" href="\(escape(link.absoluteString))" aria-label="Install on device, \(name)">Install on device</a>
+                    """
+            } else {
+                install = app.supportsInstallation ? "" : "<span>Download only</span>"
+            }
             return """
-                <article><div class=icon>\(escape(String(app.displayName.prefix(1)).uppercased()))</div><div class=details><h2>\(escape(app.displayName))</h2><p>\(escape(app.bundleIdentifier))</p><p>\(escape(app.bundleVersion ?? "Version unavailable")) · \(escape(ByteCountFormatter.string(fromByteCount: app.byteCount, countStyle: .file))) · Signed and verified at export</p><div class=actions>\(installation)<a href=\"\(escape(session.downloadURL(for: app).absoluteString))\" download>Download IPA</a></div></div></article>
+                <article>
+                    <div class="app">
+                        <h2 dir="auto">\(name)</h2>
+                        <p class="identifier">\(escape(app.bundleIdentifier))</p>
+                        <p>\(version) · \(size)</p>
+                    </div>
+                    <div class="actions">
+                        \(install)
+                        <a href="\(download)" download aria-label="Download IPA, \(name)">Download IPA</a>
+                    </div>
+                </article>
                 """
         }.joined(separator: "\n")
+        let instructions =
+            session.installEnabled
+            ? "Open in Safari on your iPhone or iPad. Installation requires a trusted signature and a device covered by the provisioning profile."
+            : "Download apps over your local network. Direct installation requires HTTPS. Local HTTP links are unencrypted."
         return """
-            <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>LoadSide App Library</title><style>
-            :root{color-scheme:light dark;font:17px -apple-system,BlinkMacSystemFont,sans-serif}body{margin:0;background:#10131a;color:#e7edf7}main{max-width:1100px;margin:auto;padding:48px 28px}header{margin-bottom:30px}h1{font-size:40px;letter-spacing:-1px;margin:8px 0}h2{font-size:21px;margin:0 0 8px}p{color:#9eaabd;line-height:1.55;margin:4px 0;overflow-wrap:anywhere}.eyebrow{color:#a6b7ff;font-weight:600;font-size:14px;letter-spacing:1.5px}.notice{padding:18px 22px;background:#202737;border-radius:14px;margin:24px 0;line-height:1.6;color:#c2cbda}.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}article{display:flex;gap:18px;border:1px solid #30394b;background:#191f2b;border-radius:20px;padding:24px}.icon{flex-shrink:0;width:54px;height:54px;border-radius:13px;background:#303e73;color:#cad5ff;display:grid;place-items:center;font-size:26px;font-weight:700}.details{min-width:0}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}a{color:#b7c5ff;text-decoration:none;font-size:16px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:11px 16px;border-radius:10px;background:#252f45}a:focus-visible{outline:3px solid #cbd5ff;outline-offset:3px}.install{background:#7790ff;color:#0c1429}.muted{font-size:13px;color:#97a4ba}footer{margin-top:28px;color:#8391a8;font-size:14px;line-height:1.6}@media(max-width:500px){main{padding:30px 18px}article{padding:20px}.icon{display:none}h1{font-size:33px}}
-            </style></head><body><main><header><div class=eyebrow>LOADSIDE · LOCAL LIBRARY</div><h1>Your apps, ready to share.</h1><p>\(apps.count) signed \(apps.count == 1 ? "app" : "apps") hosted by your Mac.</p></header><div class=notice>\(session.installEnabled ? "Open this page in Safari on your iPhone or iPad and tap Install on device. Keep LoadSide open while installation completes. App signing, provisioning, and device eligibility still apply; an install link does not verify installation or launch." : "Download apps over your local network. Direct iPhone and iPad installation needs an HTTPS server with a certificate trusted by the device. Select Automatic HTTPS in LoadSide to enable installation links.")</div><section class=grid>\(rows.isEmpty ? "<p>No signed apps have been added to this library yet.</p>" : rows)</section><footer>This private link grants access to the listed apps. Keep it private and stop sharing in LoadSide when finished. The Mac must remain awake and connected. HTTP local links are unencrypted.</footer></main></body></html>
+            <!doctype html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>LoadSide App Library</title>
+            <style>
+                :root {
+                    color-scheme: light dark;
+                    --paper: #fcfbf8; --ink: #252520; --sub: #686760; --rule: #dfdcd3;
+                    --accent: #b8350b; --on-accent: white; --surface: #f3f1eb;
+                    font: 16px/1.45 -apple-system, BlinkMacSystemFont, sans-serif;
+                }
+                @media (prefers-color-scheme: dark) {
+                    :root {
+                        --paper: #1d1d1b; --ink: #f6f4ec; --sub: #b9b7ae; --rule: #41413a;
+                        --accent: #ff875c; --on-accent: #271b15; --surface: #262623;
+                    }
+                }
+                * { box-sizing: border-box }
+                body, p, h1, h2 { margin: 0 }
+                body { background: var(--paper); color: var(--ink); overflow-wrap: anywhere }
+                main { margin: auto; max-width: 880px; padding: 32px 24px }
+                header { display: flex; gap: 14px; align-items: center; font-size: 1.25rem; letter-spacing: -.04em; font-weight: 750 }
+                header::before {
+                    content: ""; width: 18px; height: 18px; margin: 0 2px 7px 6px;
+                    background: #f75321; transform: scaleY(.52) rotate(45deg);
+                    box-shadow: 5px 5px var(--paper), 9px 9px var(--ink), 13px 13px var(--paper), 17px 17px var(--ink);
+                }
+                h1 { margin: 32px 0 10px; font-size: 2rem; line-height: 1.15; letter-spacing: -.04em }
+                h2 { font-size: 1.1rem; letter-spacing: -.02em }
+                p, footer, .actions span { font-size: .93rem; color: var(--sub) }
+                section { margin: 24px 0; border-top: 1px solid var(--rule) }
+                article { display: flex; gap: 16px; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--rule) }
+                .app { min-width: 0; flex: 1 }
+                .identifier { font: .85rem/1.45 ui-monospace, monospace; margin: 3px 0 6px }
+                .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+                a {
+                    display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 15px;
+                    font-size: .94rem; text-decoration: none; font-weight: 600; border-radius: 8px;
+                    color: var(--ink); border: 1px solid var(--rule); background: var(--surface);
+                }
+                a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+                a:active { opacity: .75 }
+                .install { background: var(--accent); color: var(--on-accent); border-color: transparent }
+                .empty { padding: 22px 0 }
+                footer { max-width: 42em }
+                @media (max-width: 44em) {
+                    main { padding: 24px 20px }
+                    article { flex-direction: column; align-items: stretch }
+                    .actions a { flex: 1 1 auto }
+                }
+            </style>
+            </head>
+            <body><main>
+                <header>LoadSide</header>
+                <h1>App library</h1>
+                <p>\(instructions)</p>
+                <section aria-label="Signed apps">
+                    \(rows.isEmpty ? "<p class=\"empty\">No signed apps in this library.</p>" : rows)
+                </section>
+                <footer>Anyone with this link can download these apps. Keep it private. Leave LoadSide open on the Mac until the transfer finishes, then stop sharing.</footer>
+            </main></body>
+            </html>
             """
     }
+
     static func escape(_ value: String) -> String {
         value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
